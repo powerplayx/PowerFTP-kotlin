@@ -24,11 +24,13 @@ import com.powerftp.kotlin.core.FtpClient
 import com.powerftp.kotlin.core.FtpPaths
 import com.powerftp.kotlin.core.LocalFs
 import com.powerftp.kotlin.core.LocalLocation
+import com.powerftp.kotlin.core.LocalTransferEngine
 import com.powerftp.kotlin.core.MountedPlace
 import com.powerftp.kotlin.core.PANE_MODE_BOTH
 import com.powerftp.kotlin.core.PANE_MODE_LOCAL
 import com.powerftp.kotlin.core.PANE_MODE_OPTIONS
 import com.powerftp.kotlin.core.ReceiverInvite
+import com.powerftp.kotlin.core.PropertyScanResult
 import com.powerftp.kotlin.core.SiteProfile
 import com.powerftp.kotlin.core.SiteStorage
 import com.powerftp.kotlin.core.SortField
@@ -47,7 +49,10 @@ import com.powerftp.kotlin.core.toStorageString
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -67,6 +72,27 @@ data class WaitRequest(
     val title: String,
     val message: String
 )
+
+private data class LocalTransferPlan(
+    val sourceDirectory: LocalFs,
+    val entries: List<FileEntry>,
+    val destinationDirectory: LocalFs,
+    val conflicts: List<String>,
+    val move: Boolean
+)
+
+private class PropertyProgressReporter(
+    private val report: suspend (String) -> Unit
+) {
+    private var lastReportAt = 0L
+
+    suspend fun update(path: String, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastReportAt < 150) return
+        lastReportAt = now
+        report(path)
+    }
+}
 
 /**
  * Owns the PowerFTP Kotlin UI state, the saved sites and settings, the browser FTP
@@ -455,6 +481,221 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (checkedVisible.isNotEmpty()) return visible.filter { it.name in checkedVisible }
         val highlight = localHighlight ?: return emptyList()
         return visible.filter { it.name == highlight }
+    }
+
+    /**
+     * Recursively summarize selected local or remote entries for the Properties dialog.
+     * The caller runs this off the main thread; progress callbacks switch back to Compose
+     * state on the main dispatcher. Cancelling the calling coroutine stops the walk.
+     */
+    suspend fun scanProperties(
+        side: PaneSide,
+        entries: List<FileEntry>,
+        onProgress: suspend (String) -> Unit
+    ): List<PropertyScanResult> {
+        val reporter = PropertyProgressReporter(onProgress)
+        if (side == PaneSide.LOCAL) {
+            val local = currentLocal
+                ?: return entries.map {
+                    PropertyScanResult(0, 0, 0, error = "The local folder is not available.")
+                }
+            return entries.map { entry ->
+                if (!entry.isDirectory) {
+                    PropertyScanResult(1, 0, entry.size)
+                } else {
+                    try {
+                        val child = local.childDirectory(entry.name)
+                        reporter.update(child.displayPath, force = true)
+                        scanLocalFolder(child, reporter, 0)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        PropertyScanResult(0, 0, 0, error = errorText(e))
+                    }
+                }
+            }
+        }
+
+        val client = browseClient
+            ?: return entries.map {
+                PropertyScanResult(0, 0, 0, error = "Connect to a site before viewing remote properties.")
+            }
+        val base = remotePath
+        return browseMutex.withLock {
+            entries.map { entry ->
+                if (!entry.isDirectory) {
+                    PropertyScanResult(1, 0, entry.size)
+                } else {
+                    val path = FtpPaths.combineRemoteDirectory(base, entry.name)
+                    try {
+                        reporter.update(path, force = true)
+                        scanRemoteFolder(client, path, reporter, 0)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        PropertyScanResult(0, 0, 0, error = errorText(e))
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun scanLocalFolder(
+        directory: LocalFs,
+        reporter: PropertyProgressReporter,
+        depth: Int
+    ): PropertyScanResult {
+        if (depth > 64) throw IOException("Local folders are nested too deeply to summarize.")
+        currentCoroutineContext().ensureActive()
+        var files = 0L
+        var folders = 0L
+        var bytes = 0L
+        for (child in directory.listEntries()) {
+            currentCoroutineContext().ensureActive()
+            if (child.isDirectory) {
+                folders += 1
+                val childDirectory = directory.childDirectory(child.name)
+                reporter.update(childDirectory.displayPath)
+                val sub = scanLocalFolder(childDirectory, reporter, depth + 1)
+                files += sub.files
+                folders += sub.folders
+                bytes += sub.bytes
+            } else {
+                files += 1
+                bytes += child.size
+            }
+        }
+        return PropertyScanResult(files, folders, bytes)
+    }
+
+    private suspend fun scanRemoteFolder(
+        client: FtpClient,
+        path: String,
+        reporter: PropertyProgressReporter,
+        depth: Int
+    ): PropertyScanResult {
+        if (depth > 64) throw IOException("Remote folders are nested too deeply to summarize.")
+        currentCoroutineContext().ensureActive()
+        var files = 0L
+        var folders = 0L
+        var bytes = 0L
+        for (child in client.list(path, includeHidden = true)) {
+            currentCoroutineContext().ensureActive()
+            if (child.isDirectory) {
+                folders += 1
+                val childPath = FtpPaths.combineRemoteDirectory(path, child.name)
+                reporter.update(childPath)
+                val sub = scanRemoteFolder(client, childPath, reporter, depth + 1)
+                files += sub.files
+                folders += sub.folders
+                bytes += sub.bytes
+            } else {
+                files += 1
+                bytes += child.size
+            }
+        }
+        return PropertyScanResult(files, folders, bytes)
+    }
+
+    /**
+     * Called after the local destination picker chooses a folder for Copy to / Move to.
+     * Returns null when the request was accepted (including when an overwrite confirmation
+     * is now open), or an error message that the picker should display and keep open.
+     */
+    suspend fun chooseLocalTransferDestination(
+        destination: LocalFs,
+        action: LocalTransferAction
+    ): String? {
+        val source = currentLocal ?: return "The local folder is not available."
+        if (action.names.isEmpty()) return "Highlight or check one or more local items."
+        val plan = withContext(Dispatchers.IO) {
+            runCatching { buildLocalTransferPlan(source, destination, action.names, action.move) }
+        }.getOrElse { return errorText(it) }
+        if (plan.conflicts.isNotEmpty()) {
+            val names = plan.conflicts.take(6).joinToString(", ") +
+                if (plan.conflicts.size > 6) " and ${plan.conflicts.size - 6} more" else ""
+            confirmRequest = ConfirmRequest(
+                title = "Overwrite local items?",
+                message = "The destination already contains: $names. Continue and overwrite?",
+                confirmLabel = "Overwrite",
+                destructive = true
+            ) {
+                confirmRequest = null
+                startLocalTransfer(plan)
+            }
+        } else {
+            startLocalTransfer(plan)
+        }
+        return null
+    }
+
+    private fun buildLocalTransferPlan(
+        source: LocalFs,
+        destination: LocalFs,
+        names: List<String>,
+        move: Boolean
+    ): LocalTransferPlan {
+        val nameSet = names.toSet()
+        val entries = source.listEntries().filter { it.name in nameSet }
+        if (entries.isEmpty()) throw IOException("The selected local items no longer exist.")
+        if (destination.location == source.location) {
+            throw IOException("Choose a destination folder other than the current local folder.")
+        }
+        val selectedFolders = entries.mapNotNull { entry ->
+            if (!entry.isDirectory) return@mapNotNull null
+            runCatching { source.childDirectory(entry.name).location }.getOrNull()
+        }
+        var current: LocalFs? = destination
+        var steps = 0
+        while (current != null && steps++ < 1024) {
+            if (current.location in selectedFolders) {
+                throw IOException("A folder cannot be copied or moved into itself.")
+            }
+            current = try {
+                current.parentDirectory()
+            } catch (e: Exception) {
+                throw IOException("Could not inspect the destination folder: ${errorText(e)}", e)
+            }
+        }
+        val destinationNames = destination.listEntries().map { it.name.lowercase() }.toSet()
+        val conflicts = entries.map { it.name }.filter { it.lowercase() in destinationNames }
+        return LocalTransferPlan(
+            sourceDirectory = source,
+            entries = entries,
+            destinationDirectory = destination,
+            conflicts = conflicts,
+            move = move
+        )
+    }
+
+    private fun startLocalTransfer(plan: LocalTransferPlan) {
+        val needsWait = plan.entries.any { it.isDirectory } ||
+            plan.entries.sumOf { it.size } >= 8L * 1024 * 1024
+        val wait = if (needsWait) {
+            WaitRequest(
+                title = if (plan.move) "Moving local items" else "Copying local items",
+                message = "Please wait while the selected local items are " +
+                    (if (plan.move) "moved." else "copied.") +
+                    " This may take a while."
+            )
+        } else {
+            null
+        }
+        mutateLocal(
+            successMessage = if (plan.move) {
+                "Moved ${plan.entries.size} local item(s)."
+            } else {
+                "Copied ${plan.entries.size} local item(s)."
+            },
+            clearSelection = true,
+            wait = wait
+        ) { source ->
+            if (plan.move) {
+                LocalTransferEngine.moveEntries(source, plan.entries, plan.destinationDirectory)
+            } else {
+                LocalTransferEngine.copyEntries(source, plan.entries, plan.destinationDirectory)
+            }
+        }
     }
 
     fun localDeleteTargets(): List<FileEntry> = localSelectionEntries()

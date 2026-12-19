@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.powerftp.kotlin.R
 import com.powerftp.kotlin.app.AppScreen
 import com.powerftp.kotlin.app.AppViewModel
+import com.powerftp.kotlin.app.LocalTransferAction
 import com.powerftp.kotlin.app.PaneSide
 import com.powerftp.kotlin.core.FileEntry
 import com.powerftp.kotlin.core.FtpPaths
@@ -54,7 +55,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
+fun FolderChooserScreen(
+    vm: AppViewModel,
+    side: PaneSide,
+    localTransfer: LocalTransferAction? = null
+) {
     val colors = PfTheme.colors
     val tv = LocalTvMode.current
     val local = side == PaneSide.LOCAL
@@ -66,6 +71,7 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var reloadSerial by remember { mutableStateOf(0) }
+    var actionError by remember { mutableStateOf<String?>(null) }
 
     val localParent = remember(localCurrent) {
         try { localCurrent?.parentDirectory() } catch (_: Exception) { null }
@@ -73,6 +79,22 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
     val canSelect = !loading && loadError == null && (if (local) localCurrent != null else vm.isConnected)
     val canGoUp = if (local) localParent != null else remoteCurrent != "/"
     val currentPath = if (local) localCurrent?.displayPath ?: "Not available" else remoteCurrent
+    val chooserTitle = when {
+        localTransfer != null -> if (localTransfer.move) "Move items to folder" else "Copy items to folder"
+        local -> "Choose local folder"
+        else -> "Choose remote folder"
+    }
+    val chooserSubtitle = when {
+        localTransfer != null ->
+            "Pick the destination folder for ${localTransfer.names.size} " +
+                "local ${if (localTransfer.names.size == 1) "item" else "items"}."
+        local -> "Pick a folder to open in the local pane."
+        else -> "Pick a folder to open in the remote pane."
+    }
+    val selectLabel = when {
+        localTransfer != null -> if (localTransfer.move) "Move here" else "Copy here"
+        else -> "Select folder"
+    }
 
     BackHandler { vm.go(AppScreen.Main) }
     LaunchedEffect(local, localCurrent, remoteCurrent, reloadSerial, vm.showHiddenFiles) {
@@ -105,6 +127,7 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
     }
 
     fun goUp() {
+        actionError = null
         if (local) {
             if (localParent != null) localCurrent = localParent
         } else {
@@ -113,6 +136,7 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
     }
 
     fun into(entry: FileEntry) {
+        actionError = null
         if (local) {
             val fs = localCurrent ?: return
             scope.launch {
@@ -135,8 +159,8 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
     ) {
         Column(Modifier.fillMaxSize()) {
             PfScreenHeader(
-                title = if (local) "Choose local folder" else "Choose remote folder",
-                subtitle = if (local) "Pick a folder to open in the local pane." else "Pick a folder to open in the remote pane.",
+                title = chooserTitle,
+                subtitle = chooserSubtitle,
                 onBack = { vm.go(AppScreen.Main) }
             )
             Spacer(Modifier.height(6.dp))
@@ -239,6 +263,15 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
                 }
             }
             Spacer(Modifier.height(8.dp))
+            actionError?.let { message ->
+                Text(
+                    text = message,
+                    color = colors.danger,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -252,10 +285,24 @@ fun FolderChooserScreen(vm: AppViewModel, side: PaneSide) {
                 )
                 Spacer(Modifier.width(8.dp))
                 PfButton(
-                    text = "Select folder",
+                    text = selectLabel,
                     onClick = {
                         if (local) {
-                            localCurrent?.let { vm.chooseLocalFolder(it) }
+                            val target = localCurrent
+                            if (target != null) {
+                                if (localTransfer != null) {
+                                    scope.launch {
+                                        val error = vm.chooseLocalTransferDestination(target, localTransfer)
+                                        if (error == null) {
+                                            vm.go(AppScreen.Main)
+                                        } else {
+                                            actionError = error
+                                        }
+                                    }
+                                } else {
+                                    vm.chooseLocalFolder(target)
+                                }
+                            }
                         } else {
                             vm.chooseRemoteFolder(remoteCurrent)
                         }

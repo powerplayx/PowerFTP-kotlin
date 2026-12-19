@@ -7,7 +7,16 @@ sealed interface AppScreen {
     data object Serve : AppScreen
     data object Queue : AppScreen
     data object Settings : AppScreen
-    data class FolderChooser(val side: PaneSide) : AppScreen
+    data class FolderChooser(
+        val side: PaneSide,
+        val localTransfer: LocalTransferAction? = null
+    ) : AppScreen
 }
+
+/** Local items captured when opening the destination picker for Copy to / Move to. */
+data class LocalTransferAction(
+    val names: List<String>,
+    val move: Boolean
+)
 
 enum class PaneSide { LOCAL, REMOTE }

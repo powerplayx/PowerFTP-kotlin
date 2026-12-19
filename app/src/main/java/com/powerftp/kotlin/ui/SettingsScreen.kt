@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.powerftp.kotlin.BuildConfig
 import com.powerftp.kotlin.app.AppScreen
 import com.powerftp.kotlin.app.AppViewModel
 import com.powerftp.kotlin.core.THEME_OPTIONS
@@ -82,6 +83,37 @@ fun SettingsScreen(vm: AppViewModel) {
                             selectedIndex = selectedThemeIndex,
                             onSelected = { vm.setThemeChoice(THEME_OPTIONS[it]) },
                             modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "About",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "PowerFTP Kotlin",
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Version ${BuildConfig.VERSION_NAME}  ·  Build ${BuildConfig.BUILD_NUMBER}  ·  Version code ${BuildConfig.VERSION_CODE}",
+                            color = colors.textSecondary,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Android port of the PowerFTP dual-pane FTP/FTPS client.",
+                            color = colors.textMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
                         )
                     }
                 }

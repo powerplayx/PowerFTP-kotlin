@@ -13,31 +13,36 @@ panes sit side by side; on narrower screens they stack with the transfer rail be
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.12.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.12-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.13.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.13-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.12` (build 62, version code 63)
+- Package: `com.powerftp.kotlin` — version `1.13` (build 63, version code 64)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.12.apk
+adb install -r dist\PowerFTP-kotlin-1.13.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.12 is a versioning release: the app code is unchanged from 0.51. The 0.51 device
-tests and transfer-rate results below remain applicable.
+Version 1.13 adds the remaining UI feature gaps: **Properties**, **wildcard name filters**,
+**local Copy to/Move to**, and the app version/build in **Settings**. The 0.51 device tests and
+transfer-rate results below remain the baseline for the earlier behavior.
 
 Device checks:
 
-- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** release APK 0.51 installed;
-  transfer-rate test through the normal **Sites → New site** and Upload/Download UI — see
-  [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
+- **1.13 feature checks (Android 17 / API 37 emulator):** wildcard filters, Properties for
+  local folders/files and a remote folder, local Copy to and Move to with overwrite
+  confirmation, and the Settings version card were exercised through the normal UI. The JVM
+  suite (48 tests) passed — see [1.13 feature checks](docs/testing/1.13-features.md).
+- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** 1.13 release installed;
+  transfer-rate test on 0.51 through the normal **Sites → New site** and Upload/Download UI —
+  see [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
   0.50 [six-step benchmark comparison](#archived-benchmark-powerftp-kolin-050) is archived.
 - **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.51 installed;
   normal **Sites → New site** creation, FTP connect/disconnect, local storage, and the remote
@@ -46,7 +51,7 @@ Device checks:
 ## Features
 
 - **Dual panes** — local and remote lists with path boxes, Up, Places/Root, Refresh, name
-  filters, sortable Name/Extension/Permission/Owner/Size/Modified columns, per-row check
+  filters with `*` and `?` wildcards, sortable Name/Extension/Permission/Owner/Size/Modified columns, per-row check
   boxes, Select all, Unselect, Reverse selection, Folder tree, New folder, Rename, and
   recursive Delete on both panes.
 - **FTP and FTPS client** — explicit FTPS (`AUTH TLS`, `PBSZ`, `PROT P`), passive and active
@@ -56,12 +61,19 @@ Device checks:
   `SITE CHMOD` for the checked or highlighted files and folders. Modes accept three or four
   octal digits (`755`, `0755`, `1777`); folders can optionally be changed recursively. The
   remote Permission column is refreshed after the command completes.
+- **Properties** — a **Properties** action in either pane menu shows location, full path,
+  modified time, recursive size and file/folder totals, and remote permissions/owner for
+  checked or highlighted items. Folder totals are scanned in the background and can be
+  cancelled.
+- **Local Copy to / Move to** — local pane menu actions pick a destination folder from the
+  local tree, confirm overwrites, and copy or move files and folders recursively.
 - **Transfers** — file and folder upload/download, overwrite confirmation, two concurrent
   file copies, a two-worker FIFO queue, live byte and file counts, cancel current, retry
   failed, and clear finished. Folder transfers enumerate hidden contents as well.
 - **Saved sites and settings** — encrypted site passwords, normal site editor
   (**Sites → New site**), export/import of the PowerFTP-sites format, Blue/Dark/Light themes,
-  hidden-file toggle, and interface scaling.
+  hidden-file toggle, interface scaling, and an About card with the app version, build, and
+  version code.
 - **Serve mode** — a built-in FTP/FTPS server with receiver QR codes, served by a foreground
   service. Works with PowerFTP mobile and PowerFTP Kotlin clients.
 - **Android TV** — leanback launcher entry, D-pad focus handling, and a TV-mode preview flag.
@@ -78,6 +90,20 @@ The client sends `SITE CHMOD <mode> <path>`. Recursive runs walk the remote tree
 children before their parent, include hidden entries, continue after individual failures,
 and report failures in the status bar. Servers must offer `SITE CHMOD`; the client reports
 the server's refusal when they do not.
+
+## Local operations and Properties
+
+- **Wildcard filters:** a plain filter query is a case-insensitive substring match. If the
+  query contains `*` or `?`, the whole name is matched as a wildcard pattern (`*` = any run
+  of characters, `?` = one character). As in the desktop app, `*.*` matches every name.
+- **Properties:** check or highlight items in either pane and choose **Properties** in the
+  pane menu. For remote items it also shows remote permissions and owner. Folder totals are
+  recursive; a folder scan runs off the main thread and the dialog's **Cancel scan** button
+  stops it early.
+- **Copy to / Move to:** in the local pane choose **Copy to…** or **Move to…**, pick the
+  destination folder, and tap **Copy here** or **Move here**. Existing destination items are
+  confirmed before they are replaced. Folders are copied or moved recursively. The current
+  folder and folders inside a selected source folder are rejected as destinations.
 
 ## Transfer-rate test (PowerFTP Kotlin 0.51)
 
@@ -141,7 +167,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13)
 versionCode = build + 1
 ```
 
@@ -149,10 +175,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (62 -> 63, producing 1.13)
+# Build the next version (63 -> 64, producing 1.14)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.12 at build 62)
+# Rebuild the current version (for example 1.13 at build 63)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
@@ -169,7 +195,7 @@ Gradle computes the same version from `build-number.txt` or from `-PbuildNumber=
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-.\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest -PbuildNumber=62
+.\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest -PbuildNumber=63
 ```
 
 The release variant uses R8 minification and resource shrinking. Both variants use the
@@ -181,8 +207,9 @@ project's debug signing configuration.
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-The JVM suite covers listing parsing, path handling, storage and encryption, TLS identity,
-the transfer queue, FTP/FTPS round trips, and permission-mode normalization.
+The JVM suite covers listing parsing, path handling, wildcard filtering, local copy/move,
+storage and encryption, TLS identity, the transfer queue, FTP/FTPS round trips, and
+permission-mode normalization.
 
 ## Project layout
 

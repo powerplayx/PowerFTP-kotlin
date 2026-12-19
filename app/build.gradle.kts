@@ -34,6 +34,7 @@ android {
         targetSdk = 37
         versionCode = buildNumber + 1
         versionName = computedVersionName
+        buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
     }
 
     buildTypes {
@@ -53,6 +54,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

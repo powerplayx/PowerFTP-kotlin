@@ -154,11 +154,37 @@ enum class SortField { NAME, EXTENSION, PERMISSION, OWNER, SIZE, MODIFIED }
 
 data class SortOrder(val field: SortField = SortField.NAME, val ascending: Boolean = true)
 
-/** Case-insensitive substring match on the entry name; surrounding whitespace in the query is ignored. */
+/**
+ * Case-insensitive name filter. A plain query (with no '*' or '?') is a substring match.
+ * When the query contains '*' or '?', the whole name is matched as a wildcard pattern
+ * ('*' matches any run of characters, '?' matches one character). As in PowerFTP for
+ * Windows, `*.*` matches every name, including names without a dot.
+ */
 fun filterEntriesByName(entries: List<FileEntry>, query: String): List<FileEntry> {
     val needle = query.trim()
     if (needle.isEmpty()) return entries
-    return entries.filter { it.name.contains(needle, ignoreCase = true) }
+    if (needle == "*" || needle == "*.*") return entries
+    if (needle.none { it == '*' || it == '?' }) {
+        return entries.filter { it.name.contains(needle, ignoreCase = true) }
+    }
+    val pattern = wildcardRegex(needle)
+    return entries.filter { pattern.matches(it.name) }
+}
+
+private fun wildcardRegex(pattern: String): Regex {
+    val regex = StringBuilder("^")
+    for (c in pattern) {
+        when (c) {
+            '*' -> regex.append(".*")
+            '?' -> regex.append('.')
+            else -> {
+                if (c in "\\.^$|()[]{}+") regex.append('\\')
+                regex.append(c)
+            }
+        }
+    }
+    regex.append('$')
+    return Regex(regex.toString(), RegexOption.IGNORE_CASE)
 }
 
 fun sortEntries(entries: List<FileEntry>, order: SortOrder): List<FileEntry> {

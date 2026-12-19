@@ -353,7 +353,7 @@ fun FilePaneCard(
                 modifier = Modifier
                     .weight(1f)
                     .onFocusChanged { if (it.isFocused) onActivate() },
-                placeholder = "Filter by name",
+                placeholder = "Filter by name — * and ? wildcards",
                 enabled = if (local) vm.currentLocal != null else connected,
                 minHeight = 36.dp,
                 fontSize = 12.sp

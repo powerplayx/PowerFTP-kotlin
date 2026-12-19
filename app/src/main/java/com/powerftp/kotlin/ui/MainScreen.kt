@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.powerftp.kotlin.R
 import com.powerftp.kotlin.app.AppScreen
 import com.powerftp.kotlin.app.AppViewModel
+import com.powerftp.kotlin.app.LocalTransferAction
 import com.powerftp.kotlin.app.PaneSide
 import com.powerftp.kotlin.core.FileEntry
 import com.powerftp.kotlin.core.MountedPlace
@@ -89,6 +90,7 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
     var activePane by remember { mutableStateOf(PaneSide.LOCAL) }
     var textPrompt by remember { mutableStateOf<TextPrompt?>(null) }
     var permissionTargets by remember { mutableStateOf<List<FileEntry>?>(null) }
+    var propertiesRequest by remember { mutableStateOf<PropertiesRequest?>(null) }
 
     LaunchedEffect(Unit) {
         if (tv) {
@@ -153,6 +155,34 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
             return
         }
         permissionTargets = targets
+    }
+
+    fun propertiesPrompt(side: PaneSide) {
+        val local = side == PaneSide.LOCAL
+        val targets = if (local) vm.localSelectionEntries() else vm.remoteSelectionEntries()
+        if (targets.isEmpty()) {
+            vm.setStatus(
+                "Highlight or check one or more ${if (local) "local" else "remote"} items to view properties.",
+                true
+            )
+            return
+        }
+        val basePath = if (local) vm.currentLocal?.displayPath.orEmpty() else vm.remotePath
+        propertiesRequest = PropertiesRequest(side, targets, basePath)
+    }
+
+    fun localTransferPrompt(move: Boolean) {
+        val entries = vm.localSelectionEntries()
+        if (entries.isEmpty()) {
+            vm.setStatus("Highlight or check one or more local items to copy or move.", true)
+            return
+        }
+        vm.go(
+            AppScreen.FolderChooser(
+                PaneSide.LOCAL,
+                LocalTransferAction(entries.map { it.name }, move)
+            )
+        )
     }
 
     Box(
@@ -303,12 +333,17 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
                 PfOption("Folder tree", R.drawable.ic_folder) {
                     vm.go(AppScreen.FolderChooser(side))
                 },
+                PfOption("Properties", R.drawable.ic_info) { propertiesPrompt(side) },
                 PfOption("Reset columns", R.drawable.ic_sort) {
                     vm.resetColumnWidths(side)
                 },
                 PfOption("New folder", R.drawable.ic_plus) { newFolderPrompt(side) },
                 PfOption("Rename", R.drawable.ic_edit) { renamePrompt(side) }
             )
+            if (local) {
+                options.add(PfOption("Copy to…", R.drawable.ic_file) { localTransferPrompt(move = false) })
+                options.add(PfOption("Move to…", R.drawable.ic_arrow_forward) { localTransferPrompt(move = true) })
+            }
             if (!local) {
                 options.add(
                     PfOption("Set permissions", R.drawable.ic_edit) {
@@ -350,6 +385,14 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
                     permissionTargets = null
                     vm.remoteSetPermissions(targets, mode, recursive)
                 }
+            )
+        }
+
+        propertiesRequest?.let { request ->
+            PropertiesDialog(
+                vm = vm,
+                request = request,
+                onDismiss = { propertiesRequest = null }
             )
         }
     }
@@ -551,6 +594,7 @@ private fun MainHeader(
                 )
             }
         }
+
     }
 }
 
