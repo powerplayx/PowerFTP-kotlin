@@ -32,9 +32,10 @@ be sideloaded directly. Replace the signing configuration before publishing to G
 
 Device checks:
 
-- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** archived six-step benchmark
-  comparison against File manager + 3.8.5 from build 0.50 — see
-  [archived benchmark results](#archived-benchmark-powerftp-kolin-050).
+- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** release APK 0.51 installed;
+  transfer-rate test through the normal **Sites → New site** and Upload/Download UI — see
+  [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
+  0.50 [six-step benchmark comparison](#archived-benchmark-powerftp-kolin-050) is archived.
 - **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.51 installed;
   normal **Sites → New site** creation, FTP connect/disconnect, local storage, and the remote
   permissions dialog checked — see [P50 Pro smoke test](docs/testing/P50PRO.md).
@@ -74,6 +75,27 @@ The client sends `SITE CHMOD <mode> <path>`. Recursive runs walk the remote tree
 children before their parent, include hidden entries, continue after individual failures,
 and report failures in the status bar. Servers must offer `SITE CHMOD`; the client reports
 the server's refusal when they do not.
+
+## Transfer-rate test (PowerFTP Kotlin 0.51)
+
+On 2026-12-19 the 0.51 release was installed on the Xiaomi Pad 5 and exercised through two
+normally created sites (`Bench DL` and `Bench UL`) against the same FTP server. Results
+(effective rates, one run per direction):
+
+| Dataset | Download | Upload |
+| --- | ---: | ---: |
+| 512 MiB large file | 20.18 s · 25.37 MiB/s | 44.76 s · 11.44 MiB/s |
+| 1,000 tiny files × 4 KiB (3.91 MiB) | 46.96 s · 0.083 MiB/s | 14.46 s · 0.270 MiB/s |
+| Nested tree, 3 levels, 67 files, 25.70 MiB | 5.16 s · 4.98 MiB/s | 10.22 s · 2.52 MiB/s |
+
+The nested set has 7 items at its root, 6 items in every branch, and 3 randomly sized files
+in every level-3 leaf folder. Destinations were verified by file count, byte count, and for
+the large file, matching SHA-256 after both directions.
+
+![PowerFTP Kotlin 0.51 transfer-rate chart](benchmarks/transfer-rate-0.51/report/charts/transfer-rates.png)
+
+Full method, raw runs, generated dataset manifest, scripts, and screenshots:
+[0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md).
 
 ## Archived benchmark (PowerFTP kolin 0.50)
 
@@ -167,7 +189,7 @@ the transfer queue, FTP/FTPS round trips, and permission-mode normalization.
 | `app/src/main/java/com/powerftp/kotlin/app/` | Android integration: ViewModel, SAF local folders, Keystore cipher, Serve foreground service, storage access |
 | `app/src/main/java/com/powerftp/kotlin/ui/` | Compose screens: main panes, sites, Serve, queue, folder chooser, settings |
 | `app/src/test/java/com/powerftp/kotlin/core/` | JVM unit and integration tests |
-| `benchmarks/` | Archived 0.50 benchmark protocol, raw results, report, and charts |
+| `benchmarks/` | Archived 0.50 benchmark comparison and 0.51 transfer-rate test |
 | `docs/screenshots/` | Screenshots used in this README and device test notes |
 | `docs/testing/` | Device smoke-test records |
 | `dist/` | Built APKs and checksums |

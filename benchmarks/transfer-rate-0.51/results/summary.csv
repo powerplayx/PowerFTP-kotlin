@@ -1,0 +1,7 @@
+dataset,direction,files,directories,bytes,duration_ms,duration_seconds,rate_mib_per_second
+large,download,1,0,536870912,20183.4,20.183,25.367381
+large,upload,1,0,536870912,44764.0,44.764,11.437762
+tiny,download,1000,0,4096000,46959.2,46.959,0.083184
+tiny,upload,1000,0,4096000,14456.5,14.457,0.270207
+nested,download,67,25,26953603,5163.1,5.163,4.978590
+nested,upload,67,24,26953603,10215.4,10.215,2.516295

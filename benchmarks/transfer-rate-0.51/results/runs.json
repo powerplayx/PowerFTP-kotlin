@@ -1,0 +1,70 @@
+{
+  "runs": [
+    {
+      "dataset": "large",
+      "direction": "download",
+      "bytes": 536870912,
+      "durationMs": 20183.4,
+      "rateMiBPerSec": 25.367419700327027,
+      "startedAt": "2026-12-19T08:07:51.089982+00:00",
+      "finishedAt": "2026-12-19T08:08:11.273382+00:00",
+      "method": "Tap Download in normal app UI to verified local file size"
+    },
+    {
+      "dataset": "tiny",
+      "direction": "download",
+      "bytes": 4096000,
+      "files": 1000,
+      "durationMs": 46959.2,
+      "rateMiBPerSec": 0.08318397094572845,
+      "startedAt": "2026-12-19T08:08:37.270698+00:00",
+      "finishedAt": "2026-12-19T08:09:24.229942+00:00",
+      "method": "Tap Download in normal app UI to verified local file count and bytes"
+    },
+    {
+      "dataset": "nested",
+      "direction": "download",
+      "bytes": 26953603,
+      "files": 67,
+      "directories": 25,
+      "durationMs": 5163.1,
+      "rateMiBPerSec": 4.9785966323315485,
+      "startedAt": "2026-12-19T08:09:41.031648+00:00",
+      "finishedAt": "2026-12-19T08:09:46.341258+00:00",
+      "method": "Tap Download in normal app UI to verified local file count and bytes"
+    },
+    {
+      "dataset": "large",
+      "direction": "upload",
+      "bytes": 536870912,
+      "durationMs": 44764.0,
+      "rateMiBPerSec": 11.437770817432655,
+      "startedAt": "2026-12-19T08:10:31.295677+00:00",
+      "finishedAt": "2026-12-19T08:11:16.063509+00:00",
+      "method": "Tap Upload in normal app UI to verified remote file size"
+    },
+    {
+      "dataset": "tiny",
+      "direction": "upload",
+      "bytes": 4096000,
+      "files": 1000,
+      "durationMs": 14456.5,
+      "rateMiBPerSec": 0.2702071470767416,
+      "startedAt": "2026-12-19T08:11:37.039890+00:00",
+      "finishedAt": "2026-12-19T08:11:51.500061+00:00",
+      "method": "Tap Upload in normal app UI to verified remote file count and bytes"
+    },
+    {
+      "dataset": "nested",
+      "direction": "upload",
+      "bytes": 26953603,
+      "files": 67,
+      "directories": 24,
+      "durationMs": 10215.4,
+      "rateMiBPerSec": 2.516299678129487,
+      "startedAt": "2026-12-19T08:20:39.327426+00:00",
+      "finishedAt": "2026-12-19T08:20:49.545614+00:00",
+      "method": "Tap Upload in normal app UI to verified remote file count and bytes"
+    }
+  ]
+}

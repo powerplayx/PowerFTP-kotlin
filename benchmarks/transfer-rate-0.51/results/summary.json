@@ -1,0 +1,117 @@
+{
+  "app": "PowerFTP Kotlin",
+  "version": "0.51",
+  "build": 1,
+  "versionCode": 2,
+  "device": "Xiaomi Pad 5 (21051182G, Android 13 / HyperOS 1.0.6.0)",
+  "datasets": {
+    "large": {
+      "root": "large",
+      "file_count": 1,
+      "directory_count": 0,
+      "total_bytes": 536870912
+    },
+    "tiny": {
+      "root": "tiny",
+      "file_count": 1000,
+      "directory_count": 0,
+      "total_bytes": 4096000
+    },
+    "nested": {
+      "root": "nested",
+      "file_count": 67,
+      "directory_count": 25,
+      "total_bytes": 26953603,
+      "max_depth_files": "nested/branch-*/leaf-*/file",
+      "root_items": 7,
+      "branch_items": 6,
+      "leaf_files": 3
+    }
+  },
+  "runs": [
+    {
+      "dataset": "large",
+      "label": "Large file",
+      "direction": "download",
+      "bytes": 536870912,
+      "files": 1,
+      "directories": 0,
+      "durationMs": 20183.4,
+      "durationSeconds": 20.183,
+      "rateMiBPerSec": 25.367381115173853,
+      "method": "Tap Download in normal app UI to verified local file size",
+      "startedAt": "2026-12-19T08:07:51.089982+00:00",
+      "finishedAt": "2026-12-19T08:08:11.273382+00:00"
+    },
+    {
+      "dataset": "large",
+      "label": "Large file",
+      "direction": "upload",
+      "bytes": 536870912,
+      "files": 1,
+      "directories": 0,
+      "durationMs": 44764.0,
+      "durationSeconds": 44.764,
+      "rateMiBPerSec": 11.437762487713341,
+      "method": "Tap Upload in normal app UI to verified remote file size",
+      "startedAt": "2026-12-19T08:10:31.295677+00:00",
+      "finishedAt": "2026-12-19T08:11:16.063509+00:00"
+    },
+    {
+      "dataset": "tiny",
+      "label": "1,000 tiny files",
+      "direction": "download",
+      "bytes": 4096000,
+      "files": 1000,
+      "directories": 0,
+      "durationMs": 46959.2,
+      "durationSeconds": 46.959,
+      "rateMiBPerSec": 0.08318391284348968,
+      "method": "Tap Download in normal app UI to verified local file count and bytes",
+      "startedAt": "2026-12-19T08:08:37.270698+00:00",
+      "finishedAt": "2026-12-19T08:09:24.229942+00:00"
+    },
+    {
+      "dataset": "tiny",
+      "label": "1,000 tiny files",
+      "direction": "upload",
+      "bytes": 4096000,
+      "files": 1000,
+      "directories": 0,
+      "durationMs": 14456.5,
+      "durationSeconds": 14.457,
+      "rateMiBPerSec": 0.27020717324386956,
+      "method": "Tap Upload in normal app UI to verified remote file count and bytes",
+      "startedAt": "2026-12-19T08:11:37.039890+00:00",
+      "finishedAt": "2026-12-19T08:11:51.500061+00:00"
+    },
+    {
+      "dataset": "nested",
+      "label": "Nested tree",
+      "direction": "download",
+      "bytes": 26953603,
+      "files": 67,
+      "directories": 25,
+      "durationMs": 5163.1,
+      "durationSeconds": 5.163,
+      "rateMiBPerSec": 4.978590171739933,
+      "method": "Tap Download in normal app UI to verified local file count and bytes",
+      "startedAt": "2026-12-19T08:09:41.031648+00:00",
+      "finishedAt": "2026-12-19T08:09:46.341258+00:00"
+    },
+    {
+      "dataset": "nested",
+      "label": "Nested tree",
+      "direction": "upload",
+      "bytes": 26953603,
+      "files": 67,
+      "directories": 24,
+      "durationMs": 10215.4,
+      "durationSeconds": 10.215,
+      "rateMiBPerSec": 2.5162948994371686,
+      "method": "Tap Upload in normal app UI to verified remote file count and bytes",
+      "startedAt": "2026-12-19T08:20:39.327426+00:00",
+      "finishedAt": "2026-12-19T08:20:49.545614+00:00"
+    }
+  ]
+}
