@@ -444,6 +444,18 @@ fun FilePaneCard(
                                 onResize = resizeColumn,
                                 onResizeEnd = endResize
                             )
+                            ResizableHeaderCell(
+                                column = PaneColumn.SIZE,
+                                label = "Size",
+                                field = SortField.SIZE,
+                                sort = sort,
+                                width = widths.size.dp,
+                                onSort = { onActivate(); if (local) vm.sortLocal(SortField.SIZE) else vm.sortRemote(SortField.SIZE) },
+                                onResizeStart = startResize,
+                                onResize = resizeColumn,
+                                onResizeEnd = endResize,
+                                alignEnd = true
+                            )
                             if (!local) {
                                 ResizableHeaderCell(
                                     column = PaneColumn.PERMISSION,
@@ -468,18 +480,6 @@ fun FilePaneCard(
                                     onResizeEnd = endResize
                                 )
                             }
-                            ResizableHeaderCell(
-                                column = PaneColumn.SIZE,
-                                label = "Size",
-                                field = SortField.SIZE,
-                                sort = sort,
-                                width = widths.size.dp,
-                                onSort = { onActivate(); if (local) vm.sortLocal(SortField.SIZE) else vm.sortRemote(SortField.SIZE) },
-                                onResizeStart = startResize,
-                                onResize = resizeColumn,
-                                onResizeEnd = endResize,
-                                alignEnd = true
-                            )
                             ResizableHeaderCell(
                                 column = PaneColumn.MODIFIED,
                                 label = "Modified",
@@ -941,6 +941,15 @@ private fun FileListRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        Text(
+            text = if (entry.isDirectory) "—" else formatSize(entry.size),
+            modifier = Modifier.width(columnWidths.size.dp),
+            color = colors.textSecondary,
+            fontSize = 10.sp,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         if (showPermission) {
             Text(
                 text = entry.permission.ifEmpty { "—" },
@@ -965,15 +974,6 @@ private fun FileListRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Text(
-            text = if (entry.isDirectory) "—" else formatSize(entry.size),
-            modifier = Modifier.width(columnWidths.size.dp),
-            color = colors.textSecondary,
-            fontSize = 10.sp,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
         Text(
             text = formatDate(entry.modified),
             modifier = Modifier.width(columnWidths.modified.dp),

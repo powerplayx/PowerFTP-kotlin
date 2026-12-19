@@ -13,29 +13,33 @@ panes sit side by side; on narrower screens they stack with the transfer rail be
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.13.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.13-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.14.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.14-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.13` (build 63, version code 64)
+- Package: `com.powerftp.kotlin` — version `1.14` (build 64, version code 65)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.13.apk
+adb install -r dist\PowerFTP-kotlin-1.14.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.13 adds the remaining UI feature gaps: **Properties**, **wildcard name filters**,
-**local Copy to/Move to**, and the app version/build in **Settings**. The 0.51 device tests and
-transfer-rate results below remain the baseline for the earlier behavior.
+Version 1.14 moves the **Size** column next to **File Extension** in the remote pane, so the
+remote order is Name, File Extension, Size, Permission, Owner, Modified. The local pane keeps
+Name, File Extension, Size, Modified. Version 1.13 added **Properties**, **wildcard name
+filters**, **local Copy to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
+- **1.14 remote-pane check (Xiaomi Pad 5):** installed 1.14; the remote pane headers and rows
+  show Name → File Extension → Size → Permission → Owner → Modified, while the local pane
+  order is unchanged — see [remote header screenshot](docs/screenshots/1.14-remote-columns.png).
 - **1.13 feature checks (Android 17 / API 37 emulator and Xiaomi Pad 5):** wildcard filters,
   Properties for local folders/files and a remote folder, local Copy to and Move to with
   overwrite confirmation, and the Settings version card were exercised through the normal
@@ -50,12 +54,12 @@ Device checks:
   Windows client — four transfers, all SHA-256 matched. Completed runs used plain FTP; an
   initial FTPS receive issue is documented in the
   [PC transfer test](docs/testing/pc-p50-mipad-transfer.md).
-- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** 1.13 release installed;
+- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** 1.14 release installed;
   the 1.13 feature checks above passed on this device. Transfer-rate test on 0.51 through the
   normal **Sites → New site** and Upload/Download UI — see
   [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
   0.50 [six-step benchmark comparison](#archived-benchmark-powerftp-kolin-050) is archived.
-- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** 1.13 release installed. The
+- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** 1.14 release installed. The
   earlier 0.51 smoke test checked normal **Sites → New site** creation, FTP connect/disconnect,
   local storage, and the remote permissions dialog — see
   [P50 Pro smoke test](docs/testing/P50PRO.md).
@@ -179,7 +183,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14)
 versionCode = build + 1
 ```
 
@@ -187,10 +191,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (63 -> 64, producing 1.14)
+# Build the next version (64 -> 65, producing 1.15)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.13 at build 63)
+# Rebuild the current version (for example 1.14 at build 64)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
