@@ -36,13 +36,15 @@ transfer-rate results below remain the baseline for the earlier behavior.
 
 Device checks:
 
-- **1.13 feature checks (Android 17 / API 37 emulator):** wildcard filters, Properties for
-  local folders/files and a remote folder, local Copy to and Move to with overwrite
-  confirmation, and the Settings version card were exercised through the normal UI. The JVM
-  suite (48 tests) passed — see [1.13 feature checks](docs/testing/1.13-features.md).
+- **1.13 feature checks (Android 17 / API 37 emulator and Xiaomi Pad 5):** wildcard filters,
+  Properties for local folders/files and a remote folder, local Copy to and Move to with
+  overwrite confirmation, and the Settings version card were exercised through the normal
+  UI on both. The JVM suite (48 tests) passed — see
+  [1.13 feature checks](docs/testing/1.13-features.md).
 - **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** 1.13 release installed;
-  transfer-rate test on 0.51 through the normal **Sites → New site** and Upload/Download UI —
-  see [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
+  the 1.13 feature checks above passed on this device. Transfer-rate test on 0.51 through the
+  normal **Sites → New site** and Upload/Download UI — see
+  [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
   0.50 [six-step benchmark comparison](#archived-benchmark-powerftp-kolin-050) is archived.
 - **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.51 installed;
   normal **Sites → New site** creation, FTP connect/disconnect, local storage, and the remote
