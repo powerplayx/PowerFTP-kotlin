@@ -499,11 +499,6 @@ private fun MainHeader(
             )
             PaneModeSelector(vm, compact = false)
             PfIconButton(
-                icon = R.drawable.ic_benchmark,
-                contentDescription = "Benchmark",
-                onClick = { vm.go(AppScreen.Benchmark) }
-            )
-            PfIconButton(
                 icon = R.drawable.ic_settings,
                 contentDescription = "Settings",
                 onClick = { vm.go(AppScreen.Settings) }
@@ -548,11 +543,6 @@ private fun MainHeader(
                     icon = R.drawable.ic_upload,
                     contentDescription = "Export sites",
                     onClick = onExport
-                )
-                PfIconButton(
-                    icon = R.drawable.ic_benchmark,
-                    contentDescription = "Benchmark",
-                    onClick = { vm.go(AppScreen.Benchmark) }
                 )
                 PfIconButton(
                     icon = R.drawable.ic_settings,

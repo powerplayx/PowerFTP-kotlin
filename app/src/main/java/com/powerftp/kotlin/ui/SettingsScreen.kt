@@ -145,30 +145,6 @@ fun SettingsScreen(vm: AppViewModel) {
                 PfCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            text = "Transfer benchmark",
-                            color = colors.textPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Run the six-step transfer, permission and delete benchmark on this device and save a JSON report.",
-                            color = colors.textSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        PfButton(
-                            text = "Open benchmark",
-                            onClick = { vm.go(AppScreen.Benchmark) },
-                            style = PfButtonStyle.PRIMARY
-                        )
-                    }
-                }
-
-                PfCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
                             text = "Tip",
                             color = colors.textPrimary,
                             fontSize = 15.sp,

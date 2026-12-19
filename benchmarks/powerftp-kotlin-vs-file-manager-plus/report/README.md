@@ -1,5 +1,9 @@
 # PowerFTP kolin vs File manager + — six-step transfer, permission and delete benchmark
 
+> **Archived 0.50 benchmark.** The in-app benchmark page and engine that produced the
+> PowerFTP timings below shipped only in version 0.50 and were removed in 0.51. The current
+> app has no benchmark page and uses the normal **Sites → New site** flow.
+
 **Test date:** 2026-12-19  
 **Device:** Xiaomi Pad 5 (`21051182G`, `nabu_global`), HyperOS OS1.0.6.0.TKXMIXM
 (Android 13, SDK 33), 1600 × 2560, Wi-Fi 5 GHz (`BUBPHA_5G`, 866 Mbps link, RSSI −43 dBm,
@@ -142,17 +146,22 @@ occurred` dialog; the recorded run did not.
 
 - **PowerFTP kolin 0.50:** debug APK, build 0, version code 1. The benchmark run used this
   installed build. The R8 release APK 0.50 was built from the same source and installed and
-  smoke-tested on the same tablet; its launch and benchmark screen were checked.
+  smoke-tested on the same tablet; its launch and benchmark screen were checked. The
+  benchmark page and engine were removed in 0.51.
 - **File manager + 3.8.5:** version code 2403085, installed on the tablet.
 - Both runs used the same Xiaomi Pad 5 and the same Wi-Fi association. They were run
   back-to-back on the same day.
 
-## Reproducing the PowerFTP kolin run
+## Reproducing the archived PowerFTP kolin run (0.50 only)
+
+The benchmark page and the `run_benchmark` launch intent no longer exist in 0.51. To replay
+these exact timings, install the 0.50 APK from the
+[v0.50 release](https://github.com/powerplayx/PowerFTP-kotlin/releases/tag/v0.50).
 
 1. Install the APK and grant **All files access**:
 
    ```powershell
-   adb install -r dist\PowerFTP-kotlin-0.50.apk
+   adb install -r PowerFTP-kotlin-0.50.apk
    adb shell appops set com.powerftp.kotlin MANAGE_EXTERNAL_STORAGE allow
    ```
 
@@ -206,6 +215,7 @@ built by [`tools/combine_results.py`](../tools/combine_results.py).
 - The PowerFTP timings were measured with the 0.50 debug build. R8 release timing can
   differ slightly; the release APK was verified separately but was not used for the
   recorded timings.
+- The benchmark page, engine, and auto-run hook were removed from the app in 0.51.
 - Step 5 is timed non-recursively on the folder itself, matching the literal test step.
   PowerFTP's interactive permission dialog also offers a recursive mode, which would take
   longer. File Manager+ has no equivalent step at all.

@@ -7,7 +7,6 @@ sealed interface AppScreen {
     data object Serve : AppScreen
     data object Queue : AppScreen
     data object Settings : AppScreen
-    data object Benchmark : AppScreen
     data class FolderChooser(val side: PaneSide) : AppScreen
 }
 

@@ -86,8 +86,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     var screen by mutableStateOf<AppScreen>(AppScreen.Main)
         private set
-    var benchmarkAutoStart by mutableStateOf(false)
-        private set
 
     // Saved data ---------------------------------------------------------------
     var sites by mutableStateOf<List<SiteProfile>>(emptyList())
@@ -254,19 +252,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun go(screen: AppScreen) {
         this.screen = screen
-    }
-
-    /** Opens the benchmark screen, optionally starting the six-step run immediately. */
-    fun openBenchmark(autoRun: Boolean = false) {
-        benchmarkAutoStart = autoRun
-        screen = AppScreen.Benchmark
-    }
-
-    /** Returns and clears the pending auto-run request from the launch intent. */
-    fun consumeBenchmarkAutoStart(): Boolean {
-        val pending = benchmarkAutoStart
-        benchmarkAutoStart = false
-        return pending
     }
 
     fun setThemeChoice(themeName: String) {

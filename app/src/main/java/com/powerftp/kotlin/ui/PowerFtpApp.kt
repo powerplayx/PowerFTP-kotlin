@@ -155,7 +155,6 @@ fun PowerFtpApp(vm: AppViewModel) {
                     AppScreen.Serve -> ServeScreen(vm)
                     AppScreen.Queue -> QueueScreen(vm)
                     AppScreen.Settings -> SettingsScreen(vm)
-                    AppScreen.Benchmark -> BenchmarkScreen(vm)
                     is AppScreen.FolderChooser -> FolderChooserScreen(vm, screen.side)
                 }
             }

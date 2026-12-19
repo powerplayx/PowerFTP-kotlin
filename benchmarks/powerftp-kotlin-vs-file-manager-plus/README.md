@@ -5,6 +5,11 @@ This folder archives the six-step benchmark run on a Xiaomi Pad 5 on 2026-12-19:
 - **PowerFTP kolin** (PowerFTP Kotlin 0.50, build 0, `com.powerftp.kotlin`)
 - **File manager +** (File Manager+ 3.8.5, `com.alphainventor.filemanager`)
 
+> **Archived 0.50 run.** The in-app benchmark page, benchmark engine, and benchmark
+> auto-run intent used for these timings shipped only in PowerFTP Kotlin 0.50 and were
+> removed in 0.51. The current app uses the normal **Sites → New site** flow and has no
+> benchmark page. These files remain as the historical measurement record.
+
 The test transfers the FTP folder `/Documents/www/shop/` (13,460 regular files plus two
 symlinks, 633 folders; both apps handled 13,462 files and 1,317,415,942 bytes including
 hidden entries) between the tablet and

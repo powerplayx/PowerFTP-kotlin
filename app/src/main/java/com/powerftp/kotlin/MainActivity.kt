@@ -26,9 +26,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewModel.resolveDefaultTheme(isTelevision)
-        if (intent.getBooleanExtra(EXTRA_RUN_BENCHMARK, false)) {
-            viewModel.openBenchmark(autoRun = true)
-        }
         enableEdgeToEdge()
         setContent {
             val baseDensity = LocalDensity.current
@@ -48,6 +45,5 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TV_MODE = "tv_mode"
-        const val EXTRA_RUN_BENCHMARK = "run_benchmark"
     }
 }

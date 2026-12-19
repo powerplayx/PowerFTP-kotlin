@@ -1,35 +1,30 @@
 # PowerFTP Kotlin
 
 **PowerFTP Kotlin** is an Android port in Kotlin of the PowerFTP Lazarus dual-pane
-FTP/FTPS client. It keeps the desktop app's
-local/remote pane model, saved sites, transfer queue, built-in receiver, and remote
-permission support, and adds a repeatable six-step transfer benchmark with JSON reports.
+FTP/FTPS client. It keeps the desktop app's local/remote pane model, saved sites, transfer
+queue, built-in receiver, and remote permission support.
 
 The same APK runs on phones, tablets, and Android TV. On wide screens the local and remote
 panes sit side by side; on narrower screens they stack with the transfer rail between them.
 
 ![PowerFTP Kotlin main screen](docs/screenshots/main.png)
 
-The six-step benchmark screen:
-
-![PowerFTP Kotlin benchmark screen](docs/screenshots/benchmark.png)
-
 ## Download and install
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-0.50.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-0.50-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-0.51.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-0.51-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `0.50` (build 0, version code 1)
+- Package: `com.powerftp.kotlin` — version `0.51` (build 1, version code 2)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-0.50.apk
+adb install -r dist\PowerFTP-kotlin-0.51.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
@@ -37,10 +32,11 @@ be sideloaded directly. Replace the signing configuration before publishing to G
 
 Device checks:
 
-- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** full six-step benchmark
-  run and comparison with File manager + 3.8.5 — see [benchmark results](#benchmark-results).
-- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.50 installed;
-  launch, local storage, FTP connect/disconnect, benchmark screen, and the remote
+- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** archived six-step benchmark
+  comparison against File manager + 3.8.5 from build 0.50 — see
+  [archived benchmark results](#archived-benchmark-powerftp-kolin-050).
+- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.51 installed;
+  normal **Sites → New site** creation, FTP connect/disconnect, local storage, and the remote
   permissions dialog checked — see [P50 Pro smoke test](docs/testing/P50PRO.md).
 
 ## Features
@@ -52,25 +48,23 @@ Device checks:
 - **FTP and FTPS client** — explicit FTPS (`AUTH TLS`, `PBSZ`, `PROT P`), passive and active
   data connections, optional trust of self-signed certificates, MLSD with LIST fallback,
   UTF-8 listings, and Unix/DOS listing parsing.
-- **Remote permissions** — a new **Set permissions** action in the remote pane menu sends
+- **Remote permissions** — a **Set permissions** action in the remote pane menu sends
   `SITE CHMOD` for the checked or highlighted files and folders. Modes accept three or four
   octal digits (`755`, `0755`, `1777`); folders can optionally be changed recursively. The
   remote Permission column is refreshed after the command completes.
 - **Transfers** — file and folder upload/download, overwrite confirmation, two concurrent
   file copies, a two-worker FIFO queue, live byte and file counts, cancel current, retry
   failed, and clear finished. Folder transfers enumerate hidden contents as well.
-- **Built-in benchmark** — runs the fixed six-step test below, times every step with a
-  monotonic clock, shows the result in the app, and exports a JSON report. It can be started
-  from the header or Settings, or automatically from a launch intent.
-- **Saved sites and settings** — encrypted site passwords, site editor, export/import of the
-  PowerFTP-sites format, Blue/Dark/Light themes, hidden-file toggle, and interface scaling.
+- **Saved sites and settings** — encrypted site passwords, normal site editor
+  (**Sites → New site**), export/import of the PowerFTP-sites format, Blue/Dark/Light themes,
+  hidden-file toggle, and interface scaling.
 - **Serve mode** — a built-in FTP/FTPS server with receiver QR codes, served by a foreground
   service. Works with PowerFTP mobile and PowerFTP Kotlin clients.
 - **Android TV** — leanback launcher entry, D-pad focus handling, and a TV-mode preview flag.
 
 ## Remote permissions
 
-1. Connect to an FTP/FTPS site.
+1. Connect to an FTP/FTPS site created through **Sites → New site**.
 2. In the remote pane, check one or more items or highlight one item.
 3. Open the remote pane **⋮** menu and choose **Set permissions**.
 4. Enter an octal mode (default `755`), optionally enable **Also apply to every item inside
@@ -81,57 +75,18 @@ children before their parent, include hidden entries, continue after individual 
 and report failures in the status bar. Servers must offer `SITE CHMOD`; the client reports
 the server's refusal when they do not.
 
-## Six-step benchmark
+## Archived benchmark (PowerFTP kolin 0.50)
 
-The benchmark screen opens from the bar-chart icon in the header or **Settings → Transfer
-benchmark**. Its defaults are the inputs used for the archived comparison:
+The 0.50 build included a six-step benchmark page that was used for a comparison against
+**File manager + 3.8.5** on a Xiaomi Pad 5 on 2026-12-19. The benchmark page, its engine,
+the header/settings entries, and the auto-run launch intent were removed in **0.51**. FTP
+setup and browsing now use only the normal **Sites → New site** flow.
 
-| Input | Value |
-| --- | --- |
-| FTP server | `192.168.1.104:21`, user `deck`, FTP, passive |
-| Remote source | `/Documents/www/shop/` |
-| Local app folder (`{app-name}`) | `/storage/emulated/0/PowerFTP kolin` |
-| Remote upload parent (`{up-benchmark}`) | `/Downloads/up-benchmark` |
-
-The timed steps are:
-
-1. Create the local `{app-name}` folder.
-2. Download `/Documents/www/shop/` recursively into `{app-name}/shop/`.
-3. Upload the local `{app-name}` folder into the existing `Downloads/up-benchmark/` folder
-   (result: `/Downloads/up-benchmark/PowerFTP kolin/shop/…`).
-4. Recursively delete the local `{app-name}` folder.
-5. `SITE CHMOD 0755 /Downloads/up-benchmark` on the folder (folder only by default; the
-   recursive option is available for interactive use).
-6. Recursively delete `/Downloads/up-benchmark/`.
-
-Preparation outside the timed steps: log in, remove any leftover local/remote benchmark
-folders, create an empty remote `up-benchmark` folder, and leave the source folder untouched.
-Every timed step starts after the previous one finishes. Folder transfers include hidden
-files; for the `shop` folder that is 13,462 files and 633 folders (1,317,415,942 bytes,
-1,256.39 MiB). The count includes two remote symlinks that are downloaded as regular files.
-
-The report lists each step's status, start/finish timestamps, duration, files, folders, bytes,
-and a detail message. The summary contains the total of the six step durations, download and
-upload bytes and MiB/s, and success/failure counts. The password is never written to the
-report. Reports are saved to
-`/storage/emulated/0/Documents/PowerFTPBenchmark/powerftp-kotlin-benchmark.json` when All files
-access is available, with an app-specific fallback.
-
-To start a run automatically on a device where All files access is already granted:
-
-```powershell
-adb shell am start -n com.powerftp.kotlin/.MainActivity --ez run_benchmark true
-```
-
-### Benchmark results
-
-The 2026-12-19 run on a Xiaomi Pad 5 compared **PowerFTP kolin 0.50** with
-**File manager + 3.8.5** over the same FTP server and 13,462-file dataset (1,256.39 MiB,
-including hidden files).
+The 0.50 results remain archived:
 
 | | PowerFTP kolin 0.50 | File manager + 3.8.5 |
 | --- | ---: | ---: |
-| Download | 14m 27.4s (1.45 MiB/s) | 14m 15.3s (1.47 MiB/s) |
+| Download (13,462 files, 1,256.39 MiB) | 14m 27.4s (1.45 MiB/s) | 14m 15.3s (1.47 MiB/s) |
 | Upload | 17m 46.6s (1.18 MiB/s) | 24m 29.5s (0.85 MiB/s) |
 | Delete local folder | 4m 01.3s | 3m 32.0s |
 | Set remote permissions | 0.214 s (`SITE CHMOD 0755`) | Not supported |
@@ -139,9 +94,9 @@ including hidden files).
 | Five shared steps, total | **37m 27.5s** | **44m 00.0s** |
 | All six steps | **37m 27.7s** | Not possible (step 5 unsupported) |
 
-PowerFTP kolin was 6m 32.6s (17.5%) faster on the five steps both apps support; the upload
-step accounts for the difference. File manager + completed steps 1–4 and 6 but exposes no
-remote permission editing, so step 5 was not executable in that app.
+PowerFTP kolin 0.50 was 6m 32.6s (17.5%) faster on the five steps both apps support; the
+upload step accounts for the difference. File manager + completed steps 1–4 and 6 but
+exposes no remote permission editing, so step 5 was not executable in that app.
 
 ![Like-for-like five-step benchmark chart](benchmarks/powerftp-kotlin-vs-file-manager-plus/report/charts/five-step-total.png)
 
@@ -165,14 +120,14 @@ versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 2 -
 versionCode = build + 1
 ```
 
-`build-number.txt` stores the last successful build number and starts at `0`. The helper
-script increments it, builds and tests, and only advances the file after a successful build:
+`build-number.txt` stores the last successful build number. The helper script increments it,
+builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (0 -> 1, producing 0.51)
+# Build the next version (1 -> 2, producing 0.52)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 0.50 at build 0)
+# Rebuild the current version (for example 0.51 at build 1)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
@@ -189,7 +144,7 @@ Gradle computes the same version from `build-number.txt` or from `-PbuildNumber=
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-.\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest -PbuildNumber=0
+.\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest -PbuildNumber=1
 ```
 
 The release variant uses R8 minification and resource shrinking. Both variants use the
@@ -202,29 +157,19 @@ project's debug signing configuration.
 ```
 
 The JVM suite covers listing parsing, path handling, storage and encryption, TLS identity,
-the transfer queue, FTP/FTPS round trips, and permission-mode normalization. The optional
-`BenchmarkIntegrationTest` runs the full six-step engine against a real FTP server and a
-small test source folder when these environment variables are set:
-
-```powershell
-$env:POWERFTP_BENCHMARK_HOST = '192.168.1.104'
-$env:POWERFTP_BENCHMARK_SOURCE = '/Downloads/powerftp-smoke-shop'
-$env:POWERFTP_BENCHMARK_USER = 'deck'
-$env:POWERFTP_BENCHMARK_PASSWORD = '0000'
-$env:POWERFTP_BENCHMARK_REMOTE_FOLDER = 'up-benchmark-smoke'
-.\gradlew.bat --no-daemon :app:testDebugUnitTest --tests "com.powerftp.kotlin.core.BenchmarkIntegrationTest"
-```
+the transfer queue, FTP/FTPS round trips, and permission-mode normalization.
 
 ## Project layout
 
 | Path | Purpose |
 | --- | --- |
-| `app/src/main/java/com/powerftp/kotlin/core/` | Pure Kotlin engine: FTP/FTPS client and server, listing parser, local filesystem, storage, transfer queue, permission modes, benchmark engine |
+| `app/src/main/java/com/powerftp/kotlin/core/` | Pure Kotlin engine: FTP/FTPS client and server, listing parser, local filesystem, storage, transfer queue, permission modes |
 | `app/src/main/java/com/powerftp/kotlin/app/` | Android integration: ViewModel, SAF local folders, Keystore cipher, Serve foreground service, storage access |
-| `app/src/main/java/com/powerftp/kotlin/ui/` | Compose screens: main panes, sites, Serve, queue, folder chooser, settings, benchmark |
+| `app/src/main/java/com/powerftp/kotlin/ui/` | Compose screens: main panes, sites, Serve, queue, folder chooser, settings |
 | `app/src/test/java/com/powerftp/kotlin/core/` | JVM unit and integration tests |
-| `benchmarks/` | Archived benchmark protocol, raw results, report, and charts |
-| `docs/screenshots/` | Screenshots used in this README |
+| `benchmarks/` | Archived 0.50 benchmark protocol, raw results, report, and charts |
+| `docs/screenshots/` | Screenshots used in this README and device test notes |
+| `docs/testing/` | Device smoke-test records |
 | `dist/` | Built APKs and checksums |
 | `build-number.txt` | Last successful build number |
 | `build-apk.ps1` | Increment, build, test, and write versioned APKs |
@@ -235,13 +180,11 @@ $env:POWERFTP_BENCHMARK_REMOTE_FOLDER = 'up-benchmark-smoke'
 - Remote permission changes require server-side `SITE CHMOD`.
 - The built-in Serve server is passive-only and serves a file-backed folder.
 - All files access is required for raw shared-storage paths such as `/storage/emulated/0`.
-- The benchmark reads and writes the local `PowerFTP kolin` folder and the remote
-  `Downloads/up-benchmark` folder. Do not point it at folders whose contents you need to keep.
-- Report filenames are fixed, so each run in the same location replaces the previous JSON.
 
 ## Credits and license
 
 PowerFTP Kotlin is derived from the PowerFTP Lazarus behavior and the Kotlin/Compose Android
-codebase of PowerFTP mobile 0.97, with a new application ID, remote `SITE CHMOD` support, and
-the benchmark screen and engine added here. The project is released under the MIT License; see
+codebase of PowerFTP mobile 0.97, with a new application ID and remote `SITE CHMOD` support.
+The in-app benchmark page existed only in 0.50 and was removed in 0.51; its archived results
+are under `benchmarks/`. The project is released under the MIT License; see
 [LICENSE](LICENSE). ZXing (Apache 2.0) provides QR generation and camera scanning.
