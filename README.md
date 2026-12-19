@@ -35,6 +35,14 @@ adb install -r dist\PowerFTP-kotlin-0.50.apk
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
+Device checks:
+
+- **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** full six-step benchmark
+  run and comparison with File manager + 3.8.5 — see [benchmark results](#benchmark-results).
+- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.50 installed;
+  launch, local storage, FTP connect/disconnect, benchmark screen, and the remote
+  permissions dialog checked — see [P50 Pro smoke test](docs/testing/P50PRO.md).
+
 ## Features
 
 - **Dual panes** — local and remote lists with path boxes, Up, Places/Root, Refresh, name
