@@ -1,0 +1,47 @@
+{
+  "step1": {
+    "status": "OK",
+    "durationMs": 311.9,
+    "startedAt": "2026-12-19T06:02:59.859076+00:00",
+    "method": "tap OK in New Folder dialog to folder existence"
+  },
+  "step2": {
+    "status": "OK",
+    "durationMs": 855326.0,
+    "startedAt": "2026-12-19T06:05:42.942981+00:00",
+    "finishedAt": "2026-12-19T06:20:11.872188+00:00",
+    "method": "Paste tap to last confirmed filesystem change plus 8s stability; retry time included if an error dialog appeared",
+    "retries": 0,
+    "files": 13462,
+    "kib": 1327038,
+    "destination": "/storage/emulated/0/File manager +/shop"
+  },
+  "step3": {
+    "status": "OK",
+    "durationMs": 1469542.4,
+    "startedAt": "2026-12-19T06:23:24.485476+00:00",
+    "finishedAt": "2026-12-19T06:48:20.490638+00:00",
+    "method": "Paste tap to File Manager+ copy notification becoming inactive, verified against the remote tree",
+    "retries": 0,
+    "files": 13462,
+    "directories": 633,
+    "bytes": 1317415942,
+    "destination": "/Downloads/up-benchmark/File manager +/shop"
+  },
+  "step4": {
+    "status": "OK",
+    "durationMs": 212045.1,
+    "startedAt": "2026-12-19T06:49:32.445430+00:00",
+    "finishedAt": "2026-12-19T06:53:04.493780+00:00",
+    "method": "OK tap in permanent-delete dialog to local folder disappearance (0.25s polling)",
+    "detail": "Permanently delete checked; folder removed from /storage/emulated/0"
+  },
+  "step6": {
+    "status": "OK",
+    "durationMs": 102817.8,
+    "startedAt": "2026-12-19T06:55:10.221980+00:00",
+    "finishedAt": "2026-12-19T06:56:53.067420+00:00",
+    "method": "OK tap in remote delete dialog to remote folder disappearance (FTP listing of /Downloads every 0.5s)",
+    "detail": "Deleted /Downloads/up-benchmark (636 folders, 13,462 files reported by File Manager+)"
+  }
+}

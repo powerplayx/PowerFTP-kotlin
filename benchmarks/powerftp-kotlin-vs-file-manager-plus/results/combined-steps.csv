@@ -1,0 +1,13 @@
+app,version,step,step_name,status,duration_ms,duration_seconds,detail
+PowerFTP kolin,0.50,1,Create local folder,OK,5.0,0.005,Created /storage/emulated/0/PowerFTP kolin
+PowerFTP kolin,0.50,2,Download shop,OK,867362.0,867.362,Downloaded 13462 files (633 folders) into shop/
+PowerFTP kolin,0.50,3,Upload folder,OK,1066636.0,1066.636,Uploaded local folder into /Downloads/up-benchmark/PowerFTP kolin/
+PowerFTP kolin,0.50,4,Delete local folder,OK,241332.0,241.332,Deleted /storage/emulated/0/PowerFTP kolin
+PowerFTP kolin,0.50,5,Set remote permissions,OK,214.0,0.214,SITE CHMOD 0755 on /Downloads/up-benchmark/ (folder only)
+PowerFTP kolin,0.50,6,Delete remote folder,OK,72131.0,72.131,Deleted /Downloads/up-benchmark/
+File manager +,3.8.5,1,Create local folder,OK,311.9,0.312,
+File manager +,3.8.5,2,Download shop,OK,855326.0,855.326,"Local copy finished with 13,462 files; the subsequent upload of this tree verified 1,317,415,942 bytes."
+File manager +,3.8.5,3,Upload folder,OK,1469542.4,1469.542,"Remote tree verified over FTP: 13,462 files, 633 folders inside shop, 1,317,415,942 bytes."
+File manager +,3.8.5,4,Delete local folder,OK,212045.1,212.045,Permanently delete checked; folder removed from /storage/emulated/0
+File manager +,3.8.5,5,Set remote permissions,N/A,,,"Step 5 cannot be performed in File Manager+ 3.8.5. Remote selection exposes Copy, Move, Rename, Delete, More; More offers only Properties and Settings. Properties shows Permissions as read-only 'Read Write'. See evidence/file-manager-plus-step5-more-menu.png and evidence/file-manager-plus-step5-properties.png."
+File manager +,3.8.5,6,Delete remote folder,OK,102817.8,102.818,"Deleted /Downloads/up-benchmark (636 folders, 13,462 files reported by File Manager+)"

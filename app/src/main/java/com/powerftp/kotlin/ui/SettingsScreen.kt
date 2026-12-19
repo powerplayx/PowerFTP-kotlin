@@ -1,0 +1,190 @@
+package com.powerftp.kotlin.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.powerftp.kotlin.app.AppScreen
+import com.powerftp.kotlin.app.AppViewModel
+import com.powerftp.kotlin.core.THEME_OPTIONS
+import com.powerftp.kotlin.core.UI_SCALE_OPTIONS
+import com.powerftp.kotlin.core.themeDisplayName
+
+/**
+ * App-level preferences. The interface size is applied at the Compose root so
+ * text, icons, rows, dialogs, and spacing all change together.
+ */
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    val colors = PfTheme.colors
+    val tv = LocalTvMode.current
+    val selectedIndex = UI_SCALE_OPTIONS.indexOf(vm.uiScalePercent).coerceAtLeast(0)
+    val selectedThemeIndex = THEME_OPTIONS.indexOf(vm.theme).coerceAtLeast(0)
+
+    BackHandler { vm.go(AppScreen.Main) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding()
+            .padding(horizontal = if (tv) 22.dp else 12.dp, vertical = 8.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            PfScreenHeader(
+                title = "Settings",
+                subtitle = "Adjust PowerFTP's appearance and which files it shows.",
+                onBack = { vm.go(AppScreen.Main) }
+            )
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Theme",
+                            color = colors.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Blue is the default on phones and tablets; TV defaults to Dark. Choose any theme and it is remembered.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        PfSegmented(
+                            options = THEME_OPTIONS.map { themeDisplayName(it) },
+                            selectedIndex = selectedThemeIndex,
+                            onSelected = { vm.setThemeChoice(THEME_OPTIONS[it]) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Hidden files",
+                            color = colors.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Show dotfiles and hidden folders in the local and remote panes. This setting is remembered.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        PfToggle(
+                            label = "Show hidden files",
+                            checked = vm.showHiddenFiles,
+                            onChange = { vm.toggleHiddenFiles() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Interface size",
+                            color = colors.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Scales text, icons, rows, and spacing throughout PowerFTP. Use a smaller size if the default layout feels too large, including when a phone's system font is larger. Changes apply immediately and are remembered.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        PfSegmented(
+                            options = UI_SCALE_OPTIONS.map { "$it%" },
+                            selectedIndex = selectedIndex,
+                            onSelected = { vm.updateUiScalePercent(UI_SCALE_OPTIONS[it]) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Current size: ${vm.uiScalePercent}%  ·  Default: 100%",
+                            color = colors.textMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Transfer benchmark",
+                            color = colors.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Run the six-step transfer, permission and delete benchmark on this device and save a JSON report.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        PfButton(
+                            text = "Open benchmark",
+                            onClick = { vm.go(AppScreen.Benchmark) },
+                            style = PfButtonStyle.PRIMARY
+                        )
+                    }
+                }
+
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Tip",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Try 90% or 80% when the default interface feels crowded. On a tablet or TV, 100% is the normal size. The panes, menus, dialogs, and this settings page all follow the choice.",
+                            color = colors.textSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                    }
+                }
+            }
+            PfStatusLine(vm)
+        }
+    }
+}

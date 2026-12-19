@@ -1,0 +1,119 @@
+{
+  "title": "PowerFTP kolin vs File manager +",
+  "date": "2026-12-19",
+  "device": {
+    "model": "Xiaomi Pad 5 (21051182G, nabu_global)",
+    "summary": "Xiaomi Pad 5 (21051182G) \u00b7 Android 13 / HyperOS 1.0.6.0",
+    "android": "13",
+    "hyperos": "OS1.0.6.0.TKXMIXM",
+    "sdk": 33,
+    "resolution": "1600x2560"
+  },
+  "network": "Wi-Fi 5 GHz (866 Mbps link, BUBPHA_5G, RSSI -43 dBm, 192.168.1.114)",
+  "server": "vsftpd 3.0.5 at 192.168.1.104:21 (FTP, passive)",
+  "dataset": {
+    "source": "/Documents/www/shop",
+    "files": 13462,
+    "folders": 633,
+    "bytes": 1317415942,
+    "mib": 1256.385747909546,
+    "hiddenIncluded": true,
+    "note": "13,460 regular files plus two symlinks (node_modules/.bin/tsc and tsserver) downloaded as regular files; hidden entries included."
+  },
+  "steps": [
+    {
+      "number": 1,
+      "name": "Create local folder"
+    },
+    {
+      "number": 2,
+      "name": "Download shop"
+    },
+    {
+      "number": 3,
+      "name": "Upload folder"
+    },
+    {
+      "number": 4,
+      "name": "Delete local folder"
+    },
+    {
+      "number": 5,
+      "name": "Set remote permissions"
+    },
+    {
+      "number": 6,
+      "name": "Delete remote folder"
+    }
+  ],
+  "runs": [
+    {
+      "key": "powerftp",
+      "label": "PowerFTP kolin",
+      "short": "PowerFTP kolin",
+      "version": "0.50",
+      "build": 0,
+      "buildType": "debug (benchmark engine), release APK built and smoke-tested separately",
+      "package": "com.powerftp.kotlin",
+      "timing": "in-app monotonic clock",
+      "stepMs": {
+        "1": 5,
+        "2": 867362,
+        "3": 1066636,
+        "4": 241332,
+        "5": 214,
+        "6": 72131
+      },
+      "stepStatus": {
+        "1": "OK",
+        "2": "OK",
+        "3": "OK",
+        "4": "OK",
+        "5": "OK",
+        "6": "OK"
+      },
+      "downloadBytes": 1317415942,
+      "downloadMs": 867362,
+      "downloadMiBPerSec": 1.4485137092811835,
+      "uploadBytes": 1317415942,
+      "uploadMs": 1066636,
+      "uploadMiBPerSec": 1.1778955031609153,
+      "sixStepTotalMs": 2247680,
+      "fiveStepTotalMs": 2247466
+    },
+    {
+      "key": "filemanager",
+      "label": "File manager +",
+      "short": "File manager +",
+      "version": "3.8.5",
+      "build": 2403085,
+      "buildType": "Play Store release",
+      "package": "com.alphainventor.filemanager",
+      "timing": "external ADB taps and polling",
+      "stepMs": {
+        "1": 311.9,
+        "2": 855326.0,
+        "3": 1469542.4,
+        "4": 212045.1,
+        "5": null,
+        "6": 102817.8
+      },
+      "stepStatus": {
+        "1": "OK",
+        "2": "OK",
+        "3": "OK",
+        "4": "OK",
+        "5": "N/A",
+        "6": "OK"
+      },
+      "downloadBytes": 1317415942,
+      "downloadMs": 855326.0,
+      "downloadMiBPerSec": 1.4688969444510582,
+      "uploadBytes": 1317415942,
+      "uploadMs": 1469542.4,
+      "uploadMiBPerSec": 0.8549503218890084,
+      "sixStepTotalMs": null,
+      "fiveStepTotalMs": 2640043.2
+    }
+  ]
+}

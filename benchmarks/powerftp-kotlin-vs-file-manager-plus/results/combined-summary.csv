@@ -1,0 +1,3 @@
+app,version,download_mib_s,upload_mib_s,create_folder_ms,download_ms,upload_ms,delete_local_ms,set_permissions_ms,delete_remote_ms,five_step_total_ms,six_step_total_ms
+PowerFTP kolin,0.50,1.449,1.178,5,867362,1066636,241332,214,72131,2247466.0,2247680.0
+File manager +,3.8.5,1.469,0.855,311.9,855326.0,1469542.4,212045.1,,102817.8,2640043.2,

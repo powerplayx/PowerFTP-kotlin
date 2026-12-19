@@ -1,0 +1,92 @@
+{
+  "app": "File manager +",
+  "package": "com.alphainventor.filemanager",
+  "version": "3.8.5",
+  "versionCode": 2403085,
+  "buildType": "Play Store release",
+  "timing": "external ADB taps and polling (filesystem, notification, FTP)",
+  "steps": [
+    {
+      "number": 1,
+      "name": "Create local folder",
+      "status": "OK",
+      "durationMs": 311.9,
+      "startedAt": "2026-12-19T06:02:59.859076+00:00",
+      "finishedAt": null,
+      "method": "Tap OK in the New Folder dialog, then poll the local filesystem every 0.05s until the folder exists.",
+      "detail": ""
+    },
+    {
+      "number": 2,
+      "name": "Download shop",
+      "status": "OK",
+      "durationMs": 855326.0,
+      "startedAt": "2026-12-19T06:05:42.942981+00:00",
+      "finishedAt": "2026-12-19T06:20:11.872188+00:00",
+      "method": "Tap Paste, then poll the local destination (2s interval) until all files are present and both file count and size are stable.",
+      "detail": "Local copy finished with 13,462 files; the subsequent upload of this tree verified 1,317,415,942 bytes."
+    },
+    {
+      "number": 3,
+      "name": "Upload folder",
+      "status": "OK",
+      "durationMs": 1469542.4,
+      "startedAt": "2026-12-19T06:23:24.485476+00:00",
+      "finishedAt": "2026-12-19T06:48:20.490638+00:00",
+      "method": "Tap Paste, watch the File Manager+ copy notification become inactive, then verify the remote tree over FTP.",
+      "detail": "Remote tree verified over FTP: 13,462 files, 633 folders inside shop, 1,317,415,942 bytes."
+    },
+    {
+      "number": 4,
+      "name": "Delete local folder",
+      "status": "OK",
+      "durationMs": 212045.1,
+      "startedAt": "2026-12-19T06:49:32.445430+00:00",
+      "finishedAt": "2026-12-19T06:53:04.493780+00:00",
+      "method": "Tap OK in the permanent-delete dialog, then poll the local filesystem every 0.25s until the folder is gone.",
+      "detail": "Permanently delete checked; folder removed from /storage/emulated/0"
+    },
+    {
+      "number": 5,
+      "name": "Set remote permissions",
+      "status": "N/A",
+      "durationMs": null,
+      "method": "Not supported by File Manager+ 3.8.5: no SITE CHMOD or remote permission editor is exposed.",
+      "detail": "Step 5 cannot be performed in File Manager+ 3.8.5. Remote selection exposes Copy, Move, Rename, Delete, More; More offers only Properties and Settings. Properties shows Permissions as read-only 'Read Write'. See evidence/file-manager-plus-step5-more-menu.png and evidence/file-manager-plus-step5-properties.png."
+    },
+    {
+      "number": 6,
+      "name": "Delete remote folder",
+      "status": "OK",
+      "durationMs": 102817.8,
+      "startedAt": "2026-12-19T06:55:10.221980+00:00",
+      "finishedAt": "2026-12-19T06:56:53.067420+00:00",
+      "method": "Tap OK in the remote delete dialog, then poll the FTP /Downloads listing every 0.5s until up-benchmark is gone.",
+      "detail": "Deleted /Downloads/up-benchmark (636 folders, 13,462 files reported by File Manager+)"
+    }
+  ],
+  "download": {
+    "files": 13462,
+    "bytes": 1317415942,
+    "ms": 855326.0,
+    "rateMiBPerSec": 1.4688969444510582,
+    "localKib": 1327038,
+    "detail": "Local destination /storage/emulated/0/File manager +/shop had 13,462 files; the uploaded tree later verified at 1,317,415,942 bytes."
+  },
+  "upload": {
+    "files": 13462,
+    "directories": 633,
+    "bytes": 1317415942,
+    "ms": 1469542.4,
+    "rateMiBPerSec": 0.8549503218890084,
+    "detail": "Remote /Downloads/up-benchmark/File manager +/shop verified over FTP; File Manager+ Properties reported 636 folders (including up-benchmark, File manager + and shop), 13,462 files and 1,317,415,942 bytes."
+  },
+  "fiveStepTotalMs": 2640043.2,
+  "sixStepTotalMs": null,
+  "step5": "N/A (no remote chmod)",
+  "notes": [
+    "Recycle Bin was disabled in File Manager+ settings; the local delete dialog's 'Permanently delete' checkbox was left checked.",
+    "Show hidden files was enabled for the remote folders so hidden files in shop (.git, .htaccess, .user.ini, .DS_Store and others) were included.",
+    "No retries were needed during the recorded upload/download runs; both transferred 13,462 files and 1,317,415,942 bytes."
+  ]
+}

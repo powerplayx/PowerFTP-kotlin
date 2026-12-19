@@ -1,0 +1,122 @@
+{
+  "schema": "powerftp-kotlin-benchmark-v1",
+  "benchmark": "PowerFTP kolin vs File manager +",
+  "success": true,
+  "error": "",
+  "startedAt": "2026-12-19T05:20:32.055890Z",
+  "finishedAt": "2026-12-19T05:58:00.091798Z",
+  "environment": {
+    "app": "PowerFTP Kotlin",
+    "appVersion": "0.50",
+    "androidVersion": "13",
+    "sdkInt": 33,
+    "manufacturer": "Xiaomi",
+    "deviceModel": "21051182G"
+  },
+  "config": {
+    "protocol": "ftp",
+    "host": "192.168.1.104",
+    "port": 21,
+    "username": "deck",
+    "password": "[not recorded]",
+    "remoteSourceDirectory": "/Documents/www/shop",
+    "localRoot": "/storage/emulated/0",
+    "appName": "PowerFTP kolin",
+    "localFolder": "/storage/emulated/0/PowerFTP kolin",
+    "remoteUploadsParent": "/Downloads/",
+    "remoteBenchmarkFolder": "up-benchmark",
+    "remoteUpPath": "/Downloads/up-benchmark/",
+    "remoteUploadPath": "/Downloads/up-benchmark/PowerFTP kolin/",
+    "permissionMode": "0755",
+    "recursivePermissions": false,
+    "resultDirectory": "/storage/emulated/0/Documents/PowerFTPBenchmark"
+  },
+  "steps": [
+    {
+      "number": 1,
+      "name": "Create local folder",
+      "status": "OK",
+      "startedAt": "2026-12-19T05:20:32.388824Z",
+      "finishedAt": "2026-12-19T05:20:32.394352Z",
+      "durationMs": 5,
+      "bytes": 0,
+      "files": 0,
+      "directories": 0,
+      "detail": "Created /storage/emulated/0/PowerFTP kolin"
+    },
+    {
+      "number": 2,
+      "name": "Download shop",
+      "status": "OK",
+      "startedAt": "2026-12-19T05:20:32.397104Z",
+      "finishedAt": "2026-12-19T05:34:59.759153Z",
+      "durationMs": 867362,
+      "bytes": 1317415942,
+      "files": 13462,
+      "directories": 633,
+      "detail": "Downloaded 13462 files (633 folders) into shop/"
+    },
+    {
+      "number": 3,
+      "name": "Upload folder",
+      "status": "OK",
+      "startedAt": "2026-12-19T05:34:59.767211Z",
+      "finishedAt": "2026-12-19T05:52:46.403548Z",
+      "durationMs": 1066636,
+      "bytes": 1317415942,
+      "files": 13462,
+      "directories": 634,
+      "detail": "Uploaded local folder into /Downloads/up-benchmark/PowerFTP kolin/"
+    },
+    {
+      "number": 4,
+      "name": "Delete local folder",
+      "status": "OK",
+      "startedAt": "2026-12-19T05:52:46.409079Z",
+      "finishedAt": "2026-12-19T05:56:47.741400Z",
+      "durationMs": 241332,
+      "bytes": 0,
+      "files": 0,
+      "directories": 0,
+      "detail": "Deleted /storage/emulated/0/PowerFTP kolin"
+    },
+    {
+      "number": 5,
+      "name": "Set remote permissions",
+      "status": "OK",
+      "startedAt": "2026-12-19T05:56:47.742554Z",
+      "finishedAt": "2026-12-19T05:56:47.956934Z",
+      "durationMs": 214,
+      "bytes": 0,
+      "files": 1,
+      "directories": 0,
+      "detail": "SITE CHMOD 0755 on /Downloads/up-benchmark/ (folder only)"
+    },
+    {
+      "number": 6,
+      "name": "Delete remote folder",
+      "status": "OK",
+      "startedAt": "2026-12-19T05:56:47.957658Z",
+      "finishedAt": "2026-12-19T05:58:00.089484Z",
+      "durationMs": 72131,
+      "bytes": 0,
+      "files": 0,
+      "directories": 0,
+      "detail": "Deleted /Downloads/up-benchmark/"
+    }
+  ],
+  "summary": {
+    "totalMs": 2247680,
+    "successfulSteps": 6,
+    "failedSteps": 0,
+    "skippedSteps": 0,
+    "files": 13462,
+    "directories": 633,
+    "downloadBytes": 1317415942,
+    "downloadMs": 867362,
+    "downloadMiBPerSec": 1.4485137092811835,
+    "uploadBytes": 1317415942,
+    "uploadMs": 1066636,
+    "uploadMiBPerSec": 1.1778955031609153
+  }
+}
