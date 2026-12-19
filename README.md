@@ -41,14 +41,19 @@ Device checks:
   overwrite confirmation, and the Settings version card were exercised through the normal
   UI on both. The JVM suite (48 tests) passed — see
   [1.13 feature checks](docs/testing/1.13-features.md).
+- **P50 Pro ↔ Xiaomi Pad 5 (1.13):** direct device-to-device transfers through the built-in
+  **Serve** mode over FTPS in both directions — 64 MiB each way, SHA-256 matched, at
+  16.30 MiB/s and 14.69 MiB/s. See the
+  [P50 Pro ↔ Mi Pad 5 Serve transfer test](docs/testing/p50-mipad-serve-transfer.md).
 - **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** 1.13 release installed;
   the 1.13 feature checks above passed on this device. Transfer-rate test on 0.51 through the
   normal **Sites → New site** and Upload/Download UI — see
   [0.51 transfer-rate report](benchmarks/transfer-rate-0.51/report/README.md). The earlier
   0.50 [six-step benchmark comparison](#archived-benchmark-powerftp-kolin-050) is archived.
-- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** release APK 0.51 installed;
-  normal **Sites → New site** creation, FTP connect/disconnect, local storage, and the remote
-  permissions dialog checked — see [P50 Pro smoke test](docs/testing/P50PRO.md).
+- **Huawei P50 Pro (`JAD-LX9`, HarmonyOS 4.2.0 / Android 12):** 1.13 release installed. The
+  earlier 0.51 smoke test checked normal **Sites → New site** creation, FTP connect/disconnect,
+  local storage, and the remote permissions dialog — see
+  [P50 Pro smoke test](docs/testing/P50PRO.md).
 
 ## Features
 

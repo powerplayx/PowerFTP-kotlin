@@ -1,0 +1,30 @@
+{
+  "runs": [
+    {
+      "direction": "P50 Pro -> Mi Pad 5",
+      "direction_key": "p50_to_mipad",
+      "file": "p50-to-mipad.bin",
+      "bytes": 67108864,
+      "durationMs": 3925.3,
+      "rateMiBPerSec": 16.304402377116205,
+      "sourceSha256": "c740094bab9633b6b8395fa13156a4e180a5578b8902445859eee09aceffe7f2",
+      "destSha256": "c740094bab9633b6b8395fa13156a4e180a5578b8902445859eee09aceffe7f2",
+      "hashMatch": true,
+      "protocol": "FTPS (TLS), explicit, self-signed certificate trusted by client",
+      "port": 2121
+    },
+    {
+      "direction": "Mi Pad 5 -> P50 Pro",
+      "direction_key": "mipad_to_p50",
+      "file": "mipad-to-p50.bin",
+      "bytes": 67108864,
+      "durationMs": 4355.2,
+      "rateMiBPerSec": 14.69494420903757,
+      "sourceSha256": "a2c370dc2d117ac8aab707501b00ef500a6b7b85668328b714040fffea97f8b6",
+      "destSha256": "a2c370dc2d117ac8aab707501b00ef500a6b7b85668328b714040fffea97f8b6",
+      "hashMatch": true,
+      "protocol": "FTPS (TLS), explicit, self-signed certificate trusted by client",
+      "port": 2121
+    }
+  ]
+}
