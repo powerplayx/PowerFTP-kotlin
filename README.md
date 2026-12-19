@@ -13,22 +13,25 @@ panes sit side by side; on narrower screens they stack with the transfer rail be
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-0.51.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-0.51-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.12.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.12-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `0.51` (build 1, version code 2)
+- Package: `com.powerftp.kotlin` — version `1.12` (build 62, version code 63)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-0.51.apk
+adb install -r dist\PowerFTP-kotlin-1.12.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
+
+Version 1.12 is a versioning release: the app code is unchanged from 0.51. The 0.51 device
+tests and transfer-rate results below remain applicable.
 
 Device checks:
 
@@ -138,7 +141,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 2 -> 0.52)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12)
 versionCode = build + 1
 ```
 
@@ -146,10 +149,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (1 -> 2, producing 0.52)
+# Build the next version (62 -> 63, producing 1.13)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 0.51 at build 1)
+# Rebuild the current version (for example 1.12 at build 62)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
@@ -166,7 +169,7 @@ Gradle computes the same version from `build-number.txt` or from `-PbuildNumber=
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-.\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest -PbuildNumber=1
+.\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest -PbuildNumber=62
 ```
 
 The release variant uses R8 minification and resource shrinking. Both variants use the
