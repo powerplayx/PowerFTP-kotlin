@@ -45,6 +45,11 @@ Device checks:
   **Serve** mode over FTPS in both directions — 64 MiB each way, SHA-256 matched, at
   16.30 MiB/s and 14.69 MiB/s. See the
   [P50 Pro ↔ Mi Pad 5 Serve transfer test](docs/testing/p50-mipad-serve-transfer.md).
+- **PC ↔ P50 Pro / Xiaomi Pad 5 (PowerFTP-lazarus 1.22, Windows):** both Android devices
+  sent 64 MiB files to the Windows **Serve** receiver and received them back through the
+  Windows client — four transfers, all SHA-256 matched. Completed runs used plain FTP; an
+  initial FTPS receive issue is documented in the
+  [PC transfer test](docs/testing/pc-p50-mipad-transfer.md).
 - **Xiaomi Pad 5 (`21051182G`, Android 13 / HyperOS 1.0.6.0):** 1.13 release installed;
   the 1.13 feature checks above passed on this device. Transfer-rate test on 0.51 through the
   normal **Sites → New site** and Upload/Download UI — see

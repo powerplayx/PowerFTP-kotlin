@@ -1,0 +1,64 @@
+{
+  "protocol": "FTP (plain), passive, port 2121",
+  "pc": "Windows 10.0.19045, 192.168.1.135, PowerFTP-lazarus 1.22",
+  "devices": [
+    "Huawei P50 Pro, 192.168.1.136, PowerFTP Kotlin 1.13",
+    "Xiaomi Pad 5, 192.168.1.114, PowerFTP Kotlin 1.13"
+  ],
+  "runs": [
+    {
+      "direction": "P50 Pro -> PC",
+      "sender": "P50 Pro PowerFTP Kotlin client",
+      "receiver": "Windows PowerFTP-lazarus Serve",
+      "file": "p50-to-pc.bin",
+      "bytes": 67108864,
+      "durationSeconds": 4.51,
+      "rateMiBPerSec": 14.190687,
+      "sha256": "c740094bab9633b6b8395fa13156a4e180a5578b8902445859eee09aceffe7f2",
+      "hashMatch": true
+    },
+    {
+      "direction": "Mi Pad 5 -> PC",
+      "sender": "Xiaomi Pad 5 PowerFTP Kotlin client",
+      "receiver": "Windows PowerFTP-lazarus Serve",
+      "file": "mipad-to-pc.bin",
+      "bytes": 67108864,
+      "durationSeconds": 5.01,
+      "rateMiBPerSec": 12.774451,
+      "sha256": "a2c370dc2d117ac8aab707501b00ef500a6b7b85668328b714040fffea97f8b6",
+      "hashMatch": true
+    },
+    {
+      "direction": "PC -> P50 Pro",
+      "sender": "Windows PowerFTP-lazarus client",
+      "receiver": "P50 Pro PowerFTP Kotlin Serve",
+      "file": "p50-to-pc.bin",
+      "bytes": 67108864,
+      "durationSeconds": 4.48,
+      "rateMiBPerSec": 14.285714,
+      "sha256": "c740094bab9633b6b8395fa13156a4e180a5578b8902445859eee09aceffe7f2",
+      "hashMatch": true
+    },
+    {
+      "direction": "PC -> Mi Pad 5",
+      "sender": "Windows PowerFTP-lazarus client",
+      "receiver": "Xiaomi Pad 5 PowerFTP Kotlin Serve",
+      "file": "mipad-to-pc.bin",
+      "bytes": 67108864,
+      "durationSeconds": 4.35,
+      "rateMiBPerSec": 14.712644,
+      "sha256": "a2c370dc2d117ac8aab707501b00ef500a6b7b85668328b714040fffea97f8b6",
+      "hashMatch": true
+    }
+  ],
+  "initialFtpsAttempt": {
+    "protocol": "FTPS (TLS), self-signed certificate trusted by client",
+    "result": "truncated",
+    "expectedBytes": 67108864,
+    "observedBytes": [
+      65536000,
+      66895872
+    ],
+    "note": "Client reported Transfers finished; completed tests above used plain FTP on 1.22. FTPS receive was not re-tested on 1.22."
+  }
+}
