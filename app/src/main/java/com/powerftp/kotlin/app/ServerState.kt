@@ -1,6 +1,7 @@
 package com.powerftp.kotlin.app
 
 import com.powerftp.kotlin.core.NetworkAddresses
+import com.powerftp.kotlin.core.ServeTransfer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -20,6 +21,7 @@ data class ServeStatus(
     val username: String = "",
     val addresses: List<String> = emptyList(),
     val clients: Int = 0,
+    val transfers: List<ServeTransfer> = emptyList(),
     val lastReceivedName: String = "",
     val lastReceivedTime: Long = 0,
     val error: String = "",
@@ -58,6 +60,7 @@ object ServerState {
             username = config.username,
             addresses = addresses.ifEmpty { listOf("127.0.0.1") },
             clients = 0,
+            transfers = emptyList(),
             error = "",
             activeConfig = config
         )
@@ -75,6 +78,7 @@ object ServerState {
             error = message,
             addresses = emptyList(),
             clients = 0,
+            transfers = emptyList(),
             activeConfig = null
         )
     }
@@ -82,6 +86,11 @@ object ServerState {
     @Synchronized
     fun clientsChanged(count: Int) {
         _status.value = _status.value.copy(clients = count.coerceAtLeast(0))
+    }
+
+    @Synchronized
+    fun transfersChanged(transfers: List<ServeTransfer>) {
+        _status.value = _status.value.copy(transfers = transfers)
     }
 
     @Synchronized

@@ -28,6 +28,29 @@ import javax.net.ssl.SSLSocket
 
 class FtpServerStartException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+enum class ServeTransferDirection { UPLOAD, DOWNLOAD }
+
+/** A transfer currently being served by the built-in server. */
+data class ServeTransfer(
+    val id: Long,
+    val direction: ServeTransferDirection,
+    val name: String,
+    val clientAddress: String,
+    val bytesTransferred: Long = 0,
+    val totalBytes: Long = -1,
+    val startedAt: Long = System.currentTimeMillis()
+) {
+    val isUpload: Boolean get() = direction == ServeTransferDirection.UPLOAD
+
+    /** Percent complete for downloads, or null when the size is not known. */
+    val percent: Int?
+        get() = if (totalBytes > 0) {
+            ((bytesTransferred.coerceIn(0, totalBytes) * 100) / totalBytes).toInt()
+        } else {
+            null
+        }
+}
+
 /**
  * Small dependency-free FTP / explicit-FTPS server for receiving files on a local network.
  * It supports passive mode, authentication, uploads, downloads, navigation and basic file
@@ -40,11 +63,15 @@ class FtpServer(
     password: String,
     val tls: TlsIdentity?,
     private val onFileReceived: (File) -> Unit = {},
-    private val onClientsChanged: (Int) -> Unit = {}
+    private val onClientsChanged: (Int) -> Unit = {},
+    private val onTransfersChanged: (List<ServeTransfer>) -> Unit = {}
 ) : Closeable {
     private val lock = Any()
     private val dataLock = Any()
+    private val transferLock = Any()
     private val sessions = LinkedHashSet<FtpSession>()
+    private val activeTransfers = LinkedHashMap<Long, ServeTransfer>()
+    private var nextTransferId = 1L
     @Volatile private var running = false
     private var listener: ServerSocket? = null
     private var acceptThread: Thread? = null
@@ -61,7 +88,9 @@ class FtpServer(
     fun start(port: Int) {
         if (!rootDirectory.isDirectory) throw IOException("The receive folder does not exist: $rootPath")
         if (userName.isEmpty()) throw IllegalArgumentException("A username is required.")
+        if (userName.any { it.code < 32 }) throw IllegalArgumentException("The username cannot contain line breaks or control characters.")
         if (passWord.isEmpty()) throw IllegalArgumentException("A password is required.")
+        if (passWord.any { it.code < 32 }) throw IllegalArgumentException("The password cannot contain line breaks or control characters.")
         if (port !in 1..65535) throw IllegalArgumentException("The port must be between 1 and 65535.")
         synchronized(lock) {
             if (running) throw IllegalStateException("The FTP server is already running.")
@@ -106,6 +135,7 @@ class FtpServer(
         for (session in snapshot) {
             try { session.close() } catch (_: Exception) {}
         }
+        clearTransfers()
         raiseClientsChanged(0)
     }
 
@@ -169,6 +199,59 @@ class FtpServer(
         try { onFileReceived(file) } catch (_: Exception) {}
     }
 
+    private fun startTransfer(
+        direction: ServeTransferDirection,
+        name: String,
+        clientAddress: String,
+        totalBytes: Long
+    ): Long {
+        val id: Long
+        val snapshot: List<ServeTransfer>
+        synchronized(transferLock) {
+            id = nextTransferId++
+            activeTransfers[id] = ServeTransfer(
+                id = id,
+                direction = direction,
+                name = name,
+                clientAddress = clientAddress,
+                totalBytes = totalBytes
+            )
+            snapshot = activeTransfers.values.toList()
+        }
+        raiseTransfersChanged(snapshot)
+        return id
+    }
+
+    private fun updateTransfer(id: Long, bytes: Long) {
+        val snapshot = synchronized(transferLock) {
+            val current = activeTransfers[id] ?: return@synchronized null
+            activeTransfers[id] = current.copy(bytesTransferred = bytes.coerceAtLeast(0L))
+            activeTransfers.values.toList()
+        } ?: return
+        raiseTransfersChanged(snapshot)
+    }
+
+    private fun finishTransfer(id: Long) {
+        val snapshot = synchronized(transferLock) {
+            if (activeTransfers.remove(id) == null) return@synchronized null
+            activeTransfers.values.toList()
+        } ?: return
+        raiseTransfersChanged(snapshot)
+    }
+
+    private fun clearTransfers() {
+        val hadTransfers = synchronized(transferLock) {
+            val any = activeTransfers.isNotEmpty()
+            activeTransfers.clear()
+            any
+        }
+        if (hadTransfers) raiseTransfersChanged(emptyList())
+    }
+
+    private fun raiseTransfersChanged(transfers: List<ServeTransfer>) {
+        try { onTransfersChanged(transfers) } catch (_: Exception) {}
+    }
+
     private fun raiseClientsChanged(count: Int) {
         try { onClientsChanged(count) } catch (_: Exception) {}
     }
@@ -218,8 +301,11 @@ class FtpServer(
             if (closed) return
             closed = true
             closeDataChannels()
-            try { reader?.close() } catch (_: Exception) {}
-            try { writer?.close() } catch (_: Exception) {}
+            // Close the sockets before touching the buffered readers and writers. The
+            // session thread can be blocked in readLine() while holding BufferedReader's
+            // lock, so closing the reader first from the service's main thread waits for
+            // the 10-minute socket timeout and makes Android show an ANR. Closing the
+            // socket unblocks the read immediately.
             try { controlSocket.close() } catch (_: Exception) {}
             try { rawSocket.close() } catch (_: Exception) {}
         }
@@ -711,49 +797,68 @@ class FtpServer(
                 send("425 Could not open data connection.")
                 return true
             }
-            var completed = false
+            val transferId = startTransfer(
+                ServeTransferDirection.UPLOAD,
+                local.name,
+                clientAddress(),
+                -1L
+            )
             try {
-                val socket = openDataStream(data)
-                val input = socket.getInputStream()
-                val buffer = ByteArray(BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    target.write(buffer, 0, read)
+                var completed = false
+                try {
+                    val socket = openDataStream(data)
+                    val input = socket.getInputStream()
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var received = 0L
+                    var lastProgressAt = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        target.write(buffer, 0, read)
+                        received += read
+                        val now = System.currentTimeMillis()
+                        if (now - lastProgressAt >= 100L) {
+                            updateTransfer(transferId, received)
+                            lastProgressAt = now
+                        }
+                    }
+                    target.flush()
+                    try { socket.close() } catch (_: Exception) {}
+                    updateTransfer(transferId, received)
+                    completed = true
+                } catch (_: Exception) {
+                    send("426 Connection closed; transfer aborted.")
+                } finally {
+                    try { target.close() } catch (_: Exception) {}
+                    releaseDataClient(data)
                 }
-                target.flush()
-                try { socket.close() } catch (_: Exception) {}
-                completed = true
-            } catch (_: Exception) {
-                send("426 Connection closed; transfer aborted.")
-            } finally {
-                try { target.close() } catch (_: Exception) {}
-                releaseDataClient(data)
-            }
-            if (!completed || closed) {
-                temp.delete()
-                return true
-            }
-            try {
-                if (local.exists()) {
-                    val backup = File(parent, local.name + ".powerftp-old-${UUID.randomUUID()}")
-                    if (!local.renameTo(backup)) throw IOException("Could not move the existing file aside.")
-                    if (!temp.renameTo(local)) {
-                        backup.renameTo(local)
+                if (!completed || closed) {
+                    temp.delete()
+                    return true
+                }
+                try {
+                    if (local.exists()) {
+                        val backup = File(parent, local.name + ".powerftp-old-${UUID.randomUUID()}")
+                        if (!local.renameTo(backup)) throw IOException("Could not move the existing file aside.")
+                        if (!temp.renameTo(local)) {
+                            backup.renameTo(local)
+                            throw IOException("Could not finalize uploaded file.")
+                        }
+                        backup.delete()
+                    } else if (!temp.renameTo(local)) {
                         throw IOException("Could not finalize uploaded file.")
                     }
-                    backup.delete()
-                } else if (!temp.renameTo(local)) {
-                    throw IOException("Could not finalize uploaded file.")
+                } catch (_: Exception) {
+                    temp.delete()
+                    send("550 Could not finalize uploaded file.")
+                    return true
                 }
-            } catch (_: Exception) {
-                temp.delete()
-                send("550 Could not finalize uploaded file.")
+                send("226 Transfer complete.")
+                raiseFileReceived(local)
                 return true
+            } finally {
+                finishTransfer(transferId)
             }
-            send("226 Transfer complete.")
-            raiseFileReceived(local)
-            return true
         }
 
         private fun handleRetr(arg: String): Boolean {
@@ -782,25 +887,44 @@ class FtpServer(
                 send("425 Could not open data connection.")
                 return true
             }
+            val transferId = startTransfer(
+                ServeTransferDirection.DOWNLOAD,
+                local.name,
+                clientAddress(),
+                local.length()
+            )
             try {
-                val socket = openDataStream(data)
-                val output = socket.getOutputStream()
-                val buffer = ByteArray(BUFFER_SIZE)
-                while (true) {
-                    val read = source.read(buffer)
-                    if (read <= 0) break
-                    output.write(buffer, 0, read)
+                try {
+                    val socket = openDataStream(data)
+                    val output = socket.getOutputStream()
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var sent = 0L
+                    var lastProgressAt = 0L
+                    while (true) {
+                        val read = source.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        sent += read
+                        val now = System.currentTimeMillis()
+                        if (now - lastProgressAt >= 100L) {
+                            updateTransfer(transferId, sent)
+                            lastProgressAt = now
+                        }
+                    }
+                    output.flush()
+                    try { socket.close() } catch (_: Exception) {}
+                    updateTransfer(transferId, sent)
+                    send("226 Transfer complete.")
+                } catch (_: Exception) {
+                    send("426 Connection closed; transfer aborted.")
+                } finally {
+                    try { source.close() } catch (_: Exception) {}
+                    releaseDataClient(data)
                 }
-                output.flush()
-                try { socket.close() } catch (_: Exception) {}
-                send("226 Transfer complete.")
-            } catch (_: Exception) {
-                send("426 Connection closed; transfer aborted.")
+                return true
             } finally {
-                try { source.close() } catch (_: Exception) {}
-                releaseDataClient(data)
+                finishTransfer(transferId)
             }
-            return true
         }
 
         private fun buildListing(localPath: File, namesOnly: Boolean, includeHidden: Boolean): String? {
@@ -1082,6 +1206,9 @@ class FtpServer(
                 null
             }
         }
+
+        private fun clientAddress(): String =
+            try { controlRemoteAddress()?.hostAddress.orEmpty() } catch (_: Exception) { "" }
 
         // --- virtual path helpers ---------------------------------------------------
 

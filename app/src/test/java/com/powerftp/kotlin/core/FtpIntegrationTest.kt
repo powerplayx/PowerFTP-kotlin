@@ -189,6 +189,74 @@ class FtpIntegrationTest {
     }
 
     @Test
+    fun stoppingServerWithIdleClientReturnsPromptly() {
+        listOf(false, true).forEach { ftps ->
+            val serverRoot = newDir("powerftp-server")
+            val tlsDir = newDir("powerftp-tls")
+            val tls = if (ftps) TlsIdentityStore.loadOrCreate(tlsDir) else null
+            val (server, port) = startServer(serverRoot, tls)
+            val client = FtpClient(testSite(port, ftps))
+            try {
+                client.open()
+                val stopper = Thread({ server.stop() }, "test-server-stop").apply {
+                    isDaemon = true
+                    start()
+                }
+                stopper.join(3_000)
+                assertFalse(
+                    "server.stop() should not wait for an idle client (ftps=$ftps)",
+                    stopper.isAlive
+                )
+            } finally {
+                runCatching { client.close() }
+                runCatching { server.stop() }
+                serverRoot.deleteRecursively()
+                tlsDir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun reportsActiveTransferActivityForUpload() {
+        val serverRoot = newDir("powerftp-server")
+        val localRoot = newDir("powerftp-local")
+        File(localRoot, "activity.bin").writeBytes(ByteArray(2 * 1024 * 1024))
+        val snapshots = CopyOnWriteArrayList<List<ServeTransfer>>()
+        val port = freePort()
+        val server = FtpServer(
+            serverRoot,
+            "test",
+            "secret",
+            null,
+            {},
+            {},
+            { transfers -> snapshots.add(transfers) }
+        )
+        server.start(port)
+        val client = FtpClient(testSite(port, false))
+        try {
+            client.open()
+            client.uploadFile(FileLocalFs(localRoot, localRoot), "activity.bin", "/activity.bin") { }
+            assertTrue(File(serverRoot, "activity.bin").isFile)
+            val active = snapshots.firstOrNull { transfers ->
+                transfers.any { it.isUpload && it.name == "activity.bin" }
+            }
+            assertNotNull(active)
+            assertEquals("127.0.0.1", active!!.first { it.name == "activity.bin" }.clientAddress)
+            val deadline = System.currentTimeMillis() + 2_000
+            while (System.currentTimeMillis() < deadline && snapshots.lastOrNull()?.isNotEmpty() == true) {
+                Thread.sleep(20)
+            }
+            assertTrue("transfer activity should clear when the upload finishes", snapshots.lastOrNull()?.isEmpty() == true)
+        } finally {
+            client.close()
+            server.stop()
+            serverRoot.deleteRecursively()
+            localRoot.deleteRecursively()
+        }
+    }
+
+    @Test
     fun transferQueueUploadsAndDownloadsConcurrently() {
         val serverRoot = newDir("powerftp-server")
         val localRoot = newDir("powerftp-local")

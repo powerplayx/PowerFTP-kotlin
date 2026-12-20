@@ -44,6 +44,25 @@ class FtpPathsTest {
     }
 
     @Test
+    fun rejectsDeviceStoragePathsAsRemoteFolder() {
+        listOf(
+            "/storage/emulated/0/",
+            "/storage/emulated/0/Download/",
+            "/sdcard/",
+            "/mnt/sdcard/Download",
+            "/storage/1234-ABCD/",
+            "C:\\Users\\test",
+            "storage/emulated/0"
+        ).forEach { path ->
+            assertTrue("expected rejection for $path", FtpPaths.remoteFolderInputError(path) != null)
+        }
+        listOf("/", "/Download/", "/incoming", "/storagex/foo", "/mnt/usb/", null, "").forEach { path ->
+            assertNull("expected acceptance for $path", FtpPaths.remoteFolderInputError(path))
+        }
+        assertTrue(FtpPaths.remoteFolderInputError("/bad\r\npath") != null)
+    }
+
+    @Test
     fun sortsFoldersFirstAndAppliesOrder() {
         val entries = listOf(
             FileEntry("b.txt", false, 20, 2),

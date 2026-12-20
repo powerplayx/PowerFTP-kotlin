@@ -411,6 +411,12 @@ fun SiteEditorScreen(vm: AppViewModel, siteId: String?) {
             testError = true
             return null
         }
+        val remoteFolderError = FtpPaths.remoteFolderInputError(remotePath)
+        if (remoteFolderError != null) {
+            testMessage = remoteFolderError
+            testError = true
+            return null
+        }
         return SiteProfile(
             id = initial.id,
             name = name.trim(),
@@ -551,6 +557,12 @@ fun SiteEditorScreen(vm: AppViewModel, siteId: String?) {
                     onValueChange = { remotePath = it },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = "/"
+                )
+                Text(
+                    text = "This is a folder on the FTP server, not on this device. For a PowerFTP Serve receiver use /; the receive folder is the server root.",
+                    color = colors.textMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
                 )
                 FormLabel("Local folder (optional)")
                 PfTextField(

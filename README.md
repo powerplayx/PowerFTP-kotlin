@@ -13,30 +13,45 @@ panes sit side by side; on narrower screens they stack with the transfer rail be
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.14.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.14-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.27.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.27-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.14` (build 64, version code 65)
+- Package: `com.powerftp.kotlin` — version `1.27` (build 77, version code 78)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.14.apk
+adb install -r dist\PowerFTP-kotlin-1.27.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.14 moves the **Size** column next to **File Extension** in the remote pane, so the
-remote order is Name, File Extension, Size, Permission, Owner, Modified. The local pane keeps
-Name, File Extension, Size, Modified. Version 1.13 added **Properties**, **wildcard name
-filters**, **local Copy to/Move to**, and the app version/build in **Settings**.
+Version 1.27 updates **Serve** mode: receive-folder and credential/port validation, rejecting
+device-storage paths in a client site's Remote folder, a working **Select Folder** receive-folder
+picker, live client transfer activity on the Serve page, reliable stopping with clients still
+connected, and Android 17 local-network permission support. Version 1.14 moved the **Size**
+column next to **File Extension** in the remote pane, so the remote order is Name, File
+Extension, Size, Permission, Owner, Modified. Version 1.13 added **Properties**, **wildcard
+name filters**, **local Copy to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
+- **Android 17 / API 37 (Honor Magic7 Pro):** Serve required the runtime
+  `ACCESS_LOCAL_NETWORK` permission on Android 17; after adding the permission request, FTPS
+  login, listing, and upload from the PC worked — see
+  [Honor Magic7 Serve test](docs/testing/honor-magic7-serve-test.md).
+- **Serve page / concurrent uploads (1.27 development build):** the Serve page shows live
+  client transfer activity, accepts two simultaneous uploads with two temporary partial files,
+  and can select a receive folder with **Select Folder** — see
+  [transfer-activity test](docs/testing/serve-transfer-activity-test.md) and
+  [concurrent-upload test](docs/testing/p50-mipad-mi10t-simultaneous-upload-test.md).
+- **PC PowerFTP-lazarus receiver:** P50 Pro uploaded to the Windows PowerFTP-lazarus 1.22
+  Serve receiver over plain FTP with matching SHA-256 — see
+  [PC receiver test](docs/testing/pc-powerftp-lazarus-receiver-test.md).
 - **1.14 remote-pane check (Xiaomi Pad 5):** installed 1.14; the remote pane headers and rows
   show Name → File Extension → Size → Permission → Owner → Modified, while the local pane
   order is unchanged — see [remote header screenshot](docs/screenshots/1.14-remote-columns.png).
@@ -183,7 +198,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27)
 versionCode = build + 1
 ```
 
@@ -191,10 +206,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (64 -> 65, producing 1.15)
+# Build the next version (77 -> 78, producing 1.28)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.14 at build 64)
+# Rebuild the current version (for example 1.27 at build 77)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build

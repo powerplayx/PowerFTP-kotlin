@@ -32,6 +32,41 @@ object FtpPaths {
         return true
     }
 
+    /**
+     * Returns a user-facing error when [path] is not usable as the Remote folder of a
+     * site, or null when it is acceptable.
+     *
+     * The Remote folder names a folder in the server's FTP namespace, not a folder on
+     * this device. Device storage paths such as /storage/emulated/0/ are a common
+     * mistake because the Serve screen shows the receiver's local receive folder; on
+     * the built-in Serve receiver that folder is the FTP root ("/").
+     */
+    fun remoteFolderInputError(path: String?): String? {
+        val raw = path?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        if (raw.any { it.code < 32 }) {
+            return "The remote folder contains invalid characters. Enter a folder on the FTP server, for example /."
+        }
+        val normalized = normalizeRemoteDirectory(raw).trimEnd('/').lowercase()
+        if (!looksLikeLocalStoragePath(normalized)) return null
+        return "Remote folder \"$raw\" is a path on this device, not on the FTP server. " +
+            "The server's root is \"/\"; for PowerFTP Serve the receive folder is the server root. " +
+            "Set Remote folder to \"/\" (or a folder inside it), or scan the receiver QR code to create the site automatically."
+    }
+
+    private fun looksLikeLocalStoragePath(path: String): Boolean {
+        if (path == "/sdcard" || path.startsWith("/sdcard/")) return true
+        if (path == "/storage/emulated" || path.startsWith("/storage/emulated/")) return true
+        if (path == "/storage/self" || path.startsWith("/storage/self/")) return true
+        if (path == "/mnt/sdcard" || path.startsWith("/mnt/sdcard/")) return true
+        if (path == "/mnt/media_rw" || path.startsWith("/mnt/media_rw/")) return true
+        if (path == "/data/media" || path.startsWith("/data/media/")) return true
+        val volume = Regex("^/storage/([^/]+)").find(path)?.groupValues?.getOrNull(1)
+        if (volume != null && Regex("^[0-9a-f]{4}-[0-9a-f]{4}$").matches(volume)) return true
+        if (Regex("^/[a-z]:").containsMatchIn(path)) return true
+        return false
+    }
+
     fun combineRemotePath(directory: String?, name: String): String {
         if (!isValidRemoteName(name)) throw IllegalArgumentException("The item name is not valid for a remote path.")
         return normalizeRemoteDirectory(directory) + name

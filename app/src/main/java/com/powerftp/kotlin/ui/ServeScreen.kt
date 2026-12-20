@@ -56,12 +56,15 @@ import androidx.core.content.ContextCompat
 import com.powerftp.kotlin.R
 import com.powerftp.kotlin.app.AppScreen
 import com.powerftp.kotlin.app.AppViewModel
+import com.powerftp.kotlin.app.PaneSide
 import com.powerftp.kotlin.app.ServeConfig
 import com.powerftp.kotlin.app.ServeStatus
 import com.powerftp.kotlin.app.ServerState
 import com.powerftp.kotlin.app.hasBroadStorageAccess
+import com.powerftp.kotlin.app.hasLocalNetworkAccess
 import com.powerftp.kotlin.core.ReceiverInvite
 import com.powerftp.kotlin.core.ReceiverLink
+import com.powerftp.kotlin.core.ServeValidation
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -89,6 +92,7 @@ fun ServeScreen(vm: AppViewModel) {
     var hasStorageAccess by remember { mutableStateOf(hasBroadStorageAccess(context)) }
     var showQr by remember { mutableStateOf(false) }
     var showQrWhenRunning by remember { mutableStateOf(false) }
+    var pendingServeConfig by remember { mutableStateOf<ServeConfig?>(null) }
     val initialFocus = remember { FocusRequester() }
 
     val locked = status.active
@@ -96,6 +100,30 @@ fun ServeScreen(vm: AppViewModel) {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+
+    fun startServeNow(config: ServeConfig) {
+        localError = null
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+        vm.startServe(config)
+        showQrWhenRunning = true
+    }
+
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val config = pendingServeConfig
+        pendingServeConfig = null
+        if (granted && config != null) {
+            startServeNow(config)
+        } else if (!granted && config != null) {
+            localError = "Allow Nearby devices access for PowerFTP to start the server on your Wi-Fi."
+        }
+    }
 
     val storageSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -171,26 +199,23 @@ fun ServeScreen(vm: AppViewModel) {
             }
             return null
         }
-        val folder = File(root)
-        if (!folder.isDirectory) {
-            localError = "The receive folder does not exist: $root"
-            return null
-        }
-        val user = username.trim()
-        if (user.isEmpty()) {
-            localError = "A username is required."
-            return null
-        }
-        if (password.isEmpty()) {
-            localError = "A password is required."
-            return null
-        }
         val port = portText.trim().toIntOrNull()
-        if (port == null || port !in 1..65535) {
-            localError = "The port must be a number between 1 and 65535."
+        if (port == null) {
+            localError = "The port must be a number between ${ServeValidation.MIN_PORT} and ${ServeValidation.MAX_PORT}."
             return null
         }
-        return ServeConfig(folder.absolutePath, user, password, port, useTls)
+        val problem = ServeValidation.validate(
+            rootPath = root,
+            username = username,
+            password = password,
+            port = port
+        )
+        if (problem != null) {
+            localError = problem
+            return null
+        }
+        val folder = File(root)
+        return ServeConfig(folder.absolutePath, username.trim(), password, port, useTls)
     }
 
     val needsStorageAccess = !locked && !hasStorageAccess &&
@@ -244,7 +269,7 @@ fun ServeScreen(vm: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text(
-                    text = "Run a lightweight file server on this device. Another computer can upload files into the receive folder using the username, password, port, and protocol below.",
+                    text = "Run a lightweight file server on this device. Another computer can upload files into the receive folder using the username, password, port, and protocol below. On the client device, Remote folder / opens this receive folder, which is the server root.",
                     color = colors.textSecondary,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
@@ -265,20 +290,20 @@ fun ServeScreen(vm: AppViewModel) {
                     PfButton(
                         text = "Select Folder",
                         onClick = {
-                            vm.currentLocalForServing()?.let { rootText = it.path }
                             localError = null
+                            vm.go(AppScreen.FolderChooser(PaneSide.LOCAL, serveRoot = true))
                         },
                         icon = R.drawable.ic_folder,
                         style = PfButtonStyle.SECONDARY,
                         compact = true,
-                        enabled = !locked && vm.currentLocalIsFile()
+                        enabled = !locked
                     )
                 }
                 Text(
                     text = if (vm.currentLocalIsFile()) {
-                        "Current local folder: ${vm.currentLocalDisplayPath()}. Select Folder to serve that folder."
+                        "Current local folder: ${vm.currentLocalDisplayPath()}. Select Folder to choose the receive folder."
                     } else {
-                        "The current local folder is a mounted device folder. Serve needs a file-backed receive folder."
+                        "The current local folder is a mounted device folder. Select Folder to choose a file-backed receive folder."
                     },
                     color = colors.textMuted,
                     fontSize = 10.sp,
@@ -420,15 +445,17 @@ fun ServeScreen(vm: AppViewModel) {
                     text = if (status.isStarting) "Starting…" else "Start server",
                     onClick = {
                         val config = buildConfig() ?: return@PfButton
-                        localError = null
-                        if (Build.VERSION.SDK_INT >= 33 &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                            PackageManager.PERMISSION_GRANTED
-                        ) {
-                            runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                        if (!hasLocalNetworkAccess(context)) {
+                            pendingServeConfig = config
+                            runCatching {
+                                localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            }.onFailure {
+                                pendingServeConfig = null
+                                localError = "Allow Nearby devices access for PowerFTP to start the server on your Wi-Fi."
+                            }
+                        } else {
+                            startServeNow(config)
                         }
-                        vm.startServe(config)
-                        showQrWhenRunning = true
                     },
                     icon = R.drawable.ic_sites,
                     style = PfButtonStyle.PRIMARY,
@@ -562,6 +589,72 @@ private fun ServeStatusCard(status: ServeStatus, onShowQr: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
+                }
+                if (status.transfers.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.accent.copy(alpha = 0.08f))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = "Transfer activity",
+                            color = colors.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        status.transfers.forEach { transfer ->
+                            val fraction = if (transfer.totalBytes > 0) {
+                                (transfer.bytesTransferred.toFloat() / transfer.totalBytes)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                null
+                            }
+                            val client = transfer.clientAddress.ifBlank { "client" }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (transfer.isUpload) {
+                                        "Receiving from $client"
+                                    } else {
+                                        "Sending to $client"
+                                    },
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (transfer.totalBytes > 0) {
+                                        "${formatSize(transfer.bytesTransferred)} / ${formatSize(transfer.totalBytes)}"
+                                    } else {
+                                        "${formatSize(transfer.bytesTransferred)} received"
+                                    },
+                                    color = colors.textSecondary,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = transfer.name,
+                                color = colors.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            PfProgressBar(
+                                progress = fraction,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 PfButton(

@@ -17,6 +17,7 @@ import com.powerftp.kotlin.MainActivity
 import com.powerftp.kotlin.R
 import com.powerftp.kotlin.core.FtpServer
 import com.powerftp.kotlin.core.NetworkAddresses
+import com.powerftp.kotlin.core.ServeValidation
 import com.powerftp.kotlin.core.TlsIdentityStore
 import java.io.File
 import java.util.concurrent.Executors
@@ -68,11 +69,17 @@ class FtpServerService : Service() {
             try {
                 server?.stop()
                 server = null
+                if (!hasLocalNetworkAccess(this)) {
+                    throw IllegalStateException("Allow Nearby devices access for PowerFTP to serve on your local network.")
+                }
+                val problem = ServeValidation.validate(
+                    rootPath = config.rootPath,
+                    username = config.username,
+                    password = config.password,
+                    port = config.port
+                )
+                if (problem != null) throw IllegalArgumentException(problem)
                 val root = File(config.rootPath)
-                if (!root.isDirectory) throw IllegalArgumentException("The receive folder does not exist: ${config.rootPath}")
-                if (config.username.isBlank()) throw IllegalArgumentException("A username is required.")
-                if (config.password.isEmpty()) throw IllegalArgumentException("A password is required.")
-                if (config.port !in 1..65535) throw IllegalArgumentException("The port must be between 1 and 65535.")
                 val identity = if (config.useTls) {
                     TlsIdentityStore.loadOrCreate(File(filesDir, "serve-identity"))
                 } else {
@@ -87,7 +94,8 @@ class FtpServerService : Service() {
                     onClientsChanged = { count ->
                         ServerState.clientsChanged(count)
                         updateNotification()
-                    }
+                    },
+                    onTransfersChanged = { transfers -> ServerState.transfersChanged(transfers) }
                 )
                 newServer.start(config.port)
                 server = newServer

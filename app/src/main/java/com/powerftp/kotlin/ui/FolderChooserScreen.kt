@@ -58,14 +58,23 @@ import kotlinx.coroutines.withContext
 fun FolderChooserScreen(
     vm: AppViewModel,
     side: PaneSide,
-    localTransfer: LocalTransferAction? = null
+    localTransfer: LocalTransferAction? = null,
+    serveRoot: Boolean = false
 ) {
     val colors = PfTheme.colors
     val tv = LocalTvMode.current
     val local = side == PaneSide.LOCAL
     val scope = rememberCoroutineScope()
     val initialFocus = remember { FocusRequester() }
-    var localCurrent by remember { mutableStateOf(if (local) vm.currentLocal else null) }
+    var localCurrent by remember {
+        mutableStateOf(
+            if (local) {
+                if (serveRoot) vm.serveFolderPickerStart() else vm.currentLocal
+            } else {
+                null
+            }
+        )
+    }
     var remoteCurrent by remember { mutableStateOf(if (local) "/" else vm.remotePath) }
     var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -81,6 +90,7 @@ fun FolderChooserScreen(
     val currentPath = if (local) localCurrent?.displayPath ?: "Not available" else remoteCurrent
     val chooserTitle = when {
         localTransfer != null -> if (localTransfer.move) "Move items to folder" else "Copy items to folder"
+        serveRoot -> "Choose receive folder"
         local -> "Choose local folder"
         else -> "Choose remote folder"
     }
@@ -88,15 +98,18 @@ fun FolderChooserScreen(
         localTransfer != null ->
             "Pick the destination folder for ${localTransfer.names.size} " +
                 "local ${if (localTransfer.names.size == 1) "item" else "items"}."
+        serveRoot -> "Pick a file-backed folder for Serve to receive files into."
         local -> "Pick a folder to open in the local pane."
         else -> "Pick a folder to open in the remote pane."
     }
     val selectLabel = when {
         localTransfer != null -> if (localTransfer.move) "Move here" else "Copy here"
+        serveRoot -> "Use this folder"
         else -> "Select folder"
     }
+    val exitScreen = if (serveRoot) AppScreen.Serve else AppScreen.Main
 
-    BackHandler { vm.go(AppScreen.Main) }
+    BackHandler { vm.go(exitScreen) }
     LaunchedEffect(local, localCurrent, remoteCurrent, reloadSerial, vm.showHiddenFiles) {
         loading = true
         loadError = null
@@ -161,7 +174,7 @@ fun FolderChooserScreen(
             PfScreenHeader(
                 title = chooserTitle,
                 subtitle = chooserSubtitle,
-                onBack = { vm.go(AppScreen.Main) }
+                onBack = { vm.go(exitScreen) }
             )
             Spacer(Modifier.height(6.dp))
             PfCard(Modifier.weight(1f).fillMaxWidth()) {
@@ -279,7 +292,7 @@ fun FolderChooserScreen(
             ) {
                 PfButton(
                     text = "Cancel",
-                    onClick = { vm.go(AppScreen.Main) },
+                    onClick = { vm.go(exitScreen) },
                     style = PfButtonStyle.SECONDARY,
                     modifier = if (!canSelect) Modifier.focusRequester(initialFocus) else Modifier
                 )
@@ -290,7 +303,13 @@ fun FolderChooserScreen(
                         if (local) {
                             val target = localCurrent
                             if (target != null) {
-                                if (localTransfer != null) {
+                                if (serveRoot) {
+                                    if (target.fileDirectory == null) {
+                                        actionError = "Choose a file-backed folder to serve."
+                                    } else {
+                                        vm.chooseServeRootFolder(target)
+                                    }
+                                } else if (localTransfer != null) {
                                     scope.launch {
                                         val error = vm.chooseLocalTransferDestination(target, localTransfer)
                                         if (error == null) {

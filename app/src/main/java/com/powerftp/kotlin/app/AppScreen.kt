@@ -9,7 +9,8 @@ sealed interface AppScreen {
     data object Settings : AppScreen
     data class FolderChooser(
         val side: PaneSide,
-        val localTransfer: LocalTransferAction? = null
+        val localTransfer: LocalTransferAction? = null,
+        val serveRoot: Boolean = false
     ) : AppScreen
 }
 

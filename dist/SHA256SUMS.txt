@@ -1,2 +1,2 @@
-SHA256 (PowerFTP-kotlin-1.14.apk)  3d24466929a057c977cb6ab384b1ab73d52ed1e0fd063690388acbec409c49bf
-SHA256 (PowerFTP-kotlin-1.14-debug.apk)  eb22ecc5c46d3e2c7a029d193478cfa7456923da3c5cbc877e6d1a14851a4ed6
+SHA256 (PowerFTP-kotlin-1.27.apk)  03e0ebe3eeb14b8f8e1a879235e2755121b4828ed1814ac7e8928b5e670455f4
+SHA256 (PowerFTP-kotlin-1.27-debug.apk)  082129b4b7486bd720a8bdee93903a46a10c0bfdda62db4a17ad68787e0e448a

@@ -889,6 +889,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             setStatus("The selected site has an invalid port.", true)
             return
         }
+        val remoteFolderError = FtpPaths.remoteFolderInputError(site.remotePath)
+        if (remoteFolderError != null) {
+            setStatus(remoteFolderError, true)
+            return
+        }
+        if (!hasLocalNetworkAccess(app)) {
+            setStatus("Allow Nearby devices access so PowerFTP can connect to devices on your Wi-Fi.", true)
+            return
+        }
         connecting = true
         setStatus("Connecting to ${site.endpointLabel}…")
         val generation = ++remoteGeneration
@@ -1474,6 +1483,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         screen = AppScreen.Main
     }
 
+    /** Opens a file-backed local folder as the root the built-in Serve server exposes. */
+    fun chooseServeRootFolder(fs: LocalFs) {
+        val directory = fs.fileDirectory ?: return
+        appSettings.serveRoot = directory.path
+        persistSettings()
+        screen = AppScreen.Serve
+    }
+
+    /** Start folder for the Serve receive-folder picker. Only file-backed folders are valid. */
+    fun serveFolderPickerStart(): LocalFs? {
+        currentLocal?.takeIf { it.fileDirectory != null }?.let { return it }
+        provider.openDeviceStorage()?.let { return it }
+        return provider.open(provider.defaultLocation())
+    }
+
     fun chooseRemoteFolder(path: String) {
         screen = AppScreen.Main
         navigateRemote(path)
@@ -1645,6 +1669,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun testConnection(site: SiteProfile): Result<Int> {
+        val remoteFolderError = FtpPaths.remoteFolderInputError(site.remotePath)
+        if (remoteFolderError != null) return Result.failure(IllegalArgumentException(remoteFolderError))
+        if (!hasLocalNetworkAccess(app)) {
+            return Result.failure(
+                IllegalStateException("Allow Nearby devices access so PowerFTP can connect to devices on your Wi-Fi.")
+            )
+        }
         return withContext(Dispatchers.IO) {
             runCatching {
                 val client = FtpClient(site.cloneSite())
