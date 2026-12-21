@@ -81,6 +81,9 @@ class FtpClient(private val site: SiteProfile) : Closeable {
 
     /** Opens the control connection, optionally negotiates TLS and logs in. */
     fun open() {
+        // Reconnect attempts reuse the client after the old control socket may have died.
+        // Close any stale sockets before resetting the per-session protocol state.
+        closeSocketsQuietly()
         resetState()
         try {
             doOpen()

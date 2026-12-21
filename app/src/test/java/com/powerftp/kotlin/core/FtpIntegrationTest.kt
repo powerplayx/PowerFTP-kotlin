@@ -166,6 +166,64 @@ class FtpIntegrationTest {
     fun explicitFtpsRoundTrip() = plainRoundTrip(true)
 
     @Test
+    fun remoteRenameUsesEnteredNameForFoldersAndFiles() {
+        val serverRoot = newDir("powerftp-server")
+        File(serverRoot, "old folder").mkdirs()
+        File(serverRoot, "old folder/inside.txt").writeText("keep me\n")
+        File(serverRoot, "old.txt").writeText("rename me\n")
+        val (server, port) = startServer(serverRoot)
+        try {
+            val client = FtpClient(testSite(port, ftps = false))
+            client.open()
+            try {
+                client.rename("/", "old folder", "new folder")
+                assertTrue(File(serverRoot, "new folder/inside.txt").isFile)
+                assertFalse(File(serverRoot, "old folder").exists())
+                assertTrue(client.list("/new folder/").any { it.name == "inside.txt" })
+
+                client.rename("/", "old.txt", "new.txt")
+                assertTrue(File(serverRoot, "new.txt").isFile)
+                assertFalse(File(serverRoot, "old.txt").exists())
+                assertTrue(client.list("/").any { it.name == "new.txt" })
+            } finally {
+                client.close()
+            }
+        } finally {
+            server.stop()
+            serverRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reopenRestoresListingAfterControlConnectionDrops() {
+        val serverRoot = newDir("powerftp-server")
+        File(serverRoot, "readme.txt").writeText("hello\n")
+        val port = freePort()
+        val first = FtpServer(serverRoot, "test", "secret", null)
+        first.start(port)
+        val client = FtpClient(testSite(port, ftps = false))
+        try {
+            client.open()
+            assertTrue(client.list("/").any { it.name == "readme.txt" })
+            first.stop()
+            assertThrows(FtpException::class.java) { client.list("/") }
+
+            val second = FtpServer(serverRoot, "test", "secret", null)
+            second.start(port)
+            try {
+                client.open()
+                assertTrue(client.list("/").any { it.name == "readme.txt" })
+            } finally {
+                second.stop()
+            }
+        } finally {
+            first.stop()
+            client.close()
+            serverRoot.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsWrongPasswordAndPlainClientAgainstTlsServer() {
         val serverRoot = newDir("powerftp-server")
         val tlsDir = newDir("powerftp-tls")

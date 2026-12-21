@@ -1,5 +1,6 @@
 package com.powerftp.kotlin.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -136,6 +138,7 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
             title = if (local) "Rename local item" else "Rename remote item",
             message = "Current name: ${target.name}",
             label = "New name",
+            initial = target.name,
             confirmLabel = "Rename",
             onConfirm = { newName ->
                 textPrompt = null
@@ -205,7 +208,8 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
                 .padding(horizontal = if (tv) 22.dp else 12.dp, vertical = 8.dp)
         ) {
             val wideHeader = maxWidth >= 900.dp
-            val wideBody = maxWidth >= 840.dp
+            val portrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+            val wideBody = !portrait && maxWidth >= 840.dp
             val localVisible = vm.paneMode != PANE_MODE_REMOTE
             val remoteVisible = vm.paneMode != PANE_MODE_LOCAL
             Column(Modifier.fillMaxSize()) {

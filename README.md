@@ -13,33 +13,48 @@ panes sit side by side; on narrower screens they stack with the transfer rail be
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.27.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.27-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.30.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.30-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.27` (build 77, version code 78)
+- Package: `com.powerftp.kotlin` — version `1.30` (build 80, version code 81)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.27.apk
+adb install -r dist\PowerFTP-kotlin-1.30.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.27 updates **Serve** mode: receive-folder and credential/port validation, rejecting
-device-storage paths in a client site's Remote folder, a working **Select Folder** receive-folder
-picker, live client transfer activity on the Serve page, reliable stopping with clients still
-connected, and Android 17 local-network permission support. Version 1.14 moved the **Size**
-column next to **File Extension** in the remote pane, so the remote order is Name, File
-Extension, Size, Permission, Owner, Modified. Version 1.13 added **Properties**, **wildcard
-name filters**, **local Copy to/Move to**, and the app version/build in **Settings**.
+Version 1.30 pre-fills the current item name in the local/remote Rename dialog so the old
+name can be edited instead of retyped. Version 1.29 keeps the local and remote panes stacked up/down whenever the device is in
+portrait orientation, regardless of screen width or UI scale; landscape keeps the
+side-by-side layout when wide enough. Version 1.28 recovers a dropped remote browsing connection by reconnecting and retrying the
+listing once, refreshes the affected pane about once per second while the transfer queue is
+busy (keeping the final idle refresh), and animates target file and folder icons for running
+uploads/downloads. Touch selection is unchanged; an external mouse can use Shift+click to
+check a range and Ctrl+click to toggle one row. Version 1.27 updated **Serve** mode:
+receive-folder and credential/port validation, rejecting device-storage paths in a client
+site's Remote folder, a working **Select Folder** receive-folder picker, live client transfer
+activity on the Serve page, reliable stopping with clients still connected, and Android 17
+local-network permission support. Version 1.14 moved the **Size** column next to **File
+Extension** in the remote pane, so the remote order is Name, File Extension, Size, Permission,
+Owner, Modified. Version 1.13 added **Properties**, **wildcard name filters**, **local Copy
+to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
+- **1.28 parity checks (Xiaomi Pad 5, Android 13):** after stopping and restarting the Mi 10T
+  Pro Serve receiver, a remote refresh reconnected and showed the new file (33 items, no
+  error); an active folder upload and folder download both showed the target folder row while
+  the queue was still busy, with the animated target ring; an overwrite upload showed the
+  animated file row. External mouse Shift/Ctrl+click support was added, while touch rows and
+  checkboxes were regression-checked; no physical mouse was available for a modifier-click
+  check. See the [1.28 parity test report](docs/testing/parity-1.28.md).
 - **Android 17 / API 37 (Honor Magic7 Pro):** Serve required the runtime
   `ACCESS_LOCAL_NETWORK` permission on Android 17; after adding the permission request, FTPS
   login, listing, and upload from the PC worked — see
@@ -198,7 +213,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30)
 versionCode = build + 1
 ```
 
@@ -206,10 +221,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (77 -> 78, producing 1.28)
+# Build the next version (80 -> 81, producing 1.31)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.27 at build 77)
+# Rebuild the current version (for example 1.30 at build 80)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build

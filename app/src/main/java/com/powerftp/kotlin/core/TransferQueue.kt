@@ -575,13 +575,13 @@ class TransferQueue(
         val local = job.localFs ?: throw FtpException("The local folder is not available.")
         val root = local.childDirectory(job.localName)
         val tasks = ArrayList<UploadFileTask>()
-        collectUploadTasks(client, root, job.remotePath, 0, tasks)
+        collectUploadTasks(client, root, job.remotePath, "", 0, tasks)
         onTotalFiles(job, tasks.size)
         runFolderTasks(
             job = job,
             primary = client,
             tasks = tasks,
-            nameOf = { it.name },
+            nameOf = { it.relativeName },
             transfer = { worker, task ->
                 worker.uploadFile(task.directory, task.name, task.remotePath, progress)
             },
@@ -603,13 +603,13 @@ class TransferQueue(
             local.childDirectory(job.localName)
         }
         val tasks = ArrayList<DownloadFileTask>()
-        collectDownloadTasks(client, job.remotePath, target, 0, tasks)
+        collectDownloadTasks(client, job.remotePath, target, "", 0, tasks)
         onTotalFiles(job, tasks.size)
         runFolderTasks(
             job = job,
             primary = client,
             tasks = tasks,
-            nameOf = { it.localName },
+            nameOf = { it.relativeName },
             transfer = { worker, task ->
                 worker.downloadFile(task.remotePath, task.target, task.localName, progress)
             },
@@ -621,6 +621,7 @@ class TransferQueue(
         client: FtpClient,
         sourceDirectory: LocalFs,
         remoteDirectory: String,
+        relativeDirectory: String,
         depth: Int,
         tasks: MutableList<UploadFileTask>
     ) {
@@ -637,7 +638,8 @@ class TransferQueue(
                 UploadFileTask(
                     directory = sourceDirectory,
                     name = entry.name,
-                    remotePath = FtpPaths.combineRemotePath(remoteDirectory, entry.name)
+                    remotePath = FtpPaths.combineRemotePath(remoteDirectory, entry.name),
+                    relativeName = combineRelativeName(relativeDirectory, entry.name)
                 )
             )
         }
@@ -652,6 +654,7 @@ class TransferQueue(
                 client,
                 child,
                 FtpPaths.combineRemoteDirectory(remoteDirectory, entry.name),
+                combineRelativeName(relativeDirectory, entry.name),
                 depth + 1,
                 tasks
             )
@@ -662,6 +665,7 @@ class TransferQueue(
         client: FtpClient,
         remoteDirectory: String,
         targetDirectory: LocalFs,
+        relativeDirectory: String,
         depth: Int,
         tasks: MutableList<DownloadFileTask>
     ) {
@@ -684,6 +688,7 @@ class TransferQueue(
                     client,
                     FtpPaths.combineRemoteDirectory(remoteDirectory, entry.name),
                     child,
+                    combineRelativeName(relativeDirectory, safeName),
                     depth + 1,
                     tasks
                 )
@@ -692,7 +697,8 @@ class TransferQueue(
                     DownloadFileTask(
                         remotePath = FtpPaths.combineRemotePath(remoteDirectory, entry.name),
                         target = targetDirectory,
-                        localName = safeName
+                        localName = safeName,
+                        relativeName = combineRelativeName(relativeDirectory, safeName)
                     )
                 )
             }
@@ -792,14 +798,19 @@ class TransferQueue(
     private data class UploadFileTask(
         val directory: LocalFs,
         val name: String,
-        val remotePath: String
+        val remotePath: String,
+        val relativeName: String
     )
 
     private data class DownloadFileTask(
         val remotePath: String,
         val target: LocalFs,
-        val localName: String
+        val localName: String,
+        val relativeName: String
     )
+
+    private fun combineRelativeName(directory: String, name: String): String =
+        if (directory.isEmpty()) name else "$directory/$name"
 
     private fun onProgress(job: JobState, bytes: Long) {
         synchronized(lock) {

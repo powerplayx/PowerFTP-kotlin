@@ -41,6 +41,7 @@ import com.powerftp.kotlin.core.TransferStatus
 import com.powerftp.kotlin.core.THEME_OPTIONS
 import com.powerftp.kotlin.core.UI_SCALE_OPTIONS
 import com.powerftp.kotlin.core.filterEntriesByName
+import com.powerftp.kotlin.core.checkedRange
 import com.powerftp.kotlin.core.normalizeUnixMode
 import com.powerftp.kotlin.core.parseColumnWidths
 import com.powerftp.kotlin.core.receiverSiteName
@@ -181,12 +182,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var storageAccessPromptRequest by mutableStateOf(0)
         private set
 
-    private var browseClient: FtpClient? = null
+    @Volatile private var browseClient: FtpClient? = null
     private val browseMutex = Mutex()
-    private var remoteGeneration = 0
+    @Volatile private var remoteGeneration = 0
     private var remoteRequestSeq = 0
     private var localToken = 0
     private var localMutationSeq = 0
+    private var lastQueuePaneRefreshAt = 0L
+    private val queuePaneRefreshLock = Any()
+    private var localCheckAnchor: String? = null
+    private var remoteCheckAnchor: String? = null
 
     val selectedSite: SiteProfile?
         get() = sites.firstOrNull { it.id == selectedSiteId }
@@ -237,11 +242,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         queue.onJobFinished = {
             // While a batch is still draining, refreshing both panes after every file adds
-            // listing traffic and UI work that slows the remaining transfers. The idle
-            // callback below performs the final refresh.
-            if (!queue.isBusy) {
-                viewModelScope.launch { refreshAfterTransfer() }
-            }
+            // listing traffic and UI work that slows the remaining transfers. The active
+            // polling below refreshes the affected pane about once per second, and the idle
+            // callback performs the final refresh.
+            refreshQueuePanesIfDue()
         }
         queue.onIdle = {
             viewModelScope.launch {
@@ -346,10 +350,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Local pane
     // -------------------------------------------------------------------------
 
-    private fun reloadLocal(preserveSelection: Boolean) {
+    private fun reloadLocal(preserveSelection: Boolean, silent: Boolean = false) {
         val fs = currentLocal ?: return
         val token = ++localToken
-        localLoading = true
+        if (!silent) localLoading = true
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { fs.listEntries() } }
             if (token != localToken || currentLocal !== fs) return@launch
@@ -364,12 +368,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     localChecked = emptySet()
                     localHighlight = null
+                    localCheckAnchor = null
                 }
             }.onFailure { e ->
-                localEntries = emptyList()
-                localChecked = emptySet()
-                localHighlight = null
-                setStatus("Could not read local folder: ${errorText(e)}", true)
+                if (!silent) {
+                    localEntries = emptyList()
+                    localChecked = emptySet()
+                    localHighlight = null
+                    localCheckAnchor = null
+                    setStatus("Could not read local folder: ${errorText(e)}", true)
+                }
             }
         }
     }
@@ -433,10 +441,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun highlightLocal(name: String?) {
         localHighlight = name
+        localCheckAnchor = name
     }
 
     fun toggleLocalChecked(name: String) {
         localChecked = if (name in localChecked) localChecked - name else localChecked + name
+        localCheckAnchor = name
+    }
+
+    /** Shift+click checks every visible row from the last anchor to [name]. */
+    fun selectLocalRangeTo(name: String) {
+        val anchor = localCheckAnchor
+        if (anchor == null) {
+            localHighlight = name
+            localCheckAnchor = name
+            return
+        }
+        localChecked = checkedRange(localSorted, localChecked, anchor, name)
+        localHighlight = name
+    }
+
+    /** Ctrl+click toggles one row and makes it the new range anchor. */
+    fun toggleLocalCheckedWithAnchor(name: String) {
+        localChecked = if (name in localChecked) localChecked - name else localChecked + name
+        localHighlight = name
+        localCheckAnchor = name
     }
 
     fun toggleLocalAll() {
@@ -451,6 +480,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun clearLocalSelection() {
         localChecked = emptySet()
         localHighlight = null
+        localCheckAnchor = null
     }
 
     fun reverseLocalSelection() {
@@ -468,6 +498,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearLocalChecks() {
         localChecked = emptySet()
+        localCheckAnchor = null
     }
 
     fun sortLocal(field: SortField) {
@@ -922,6 +953,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 remoteEntries = entries
                 remoteChecked = emptySet()
                 remoteHighlight = null
+                remoteCheckAnchor = null
                 remoteFilter = ""
                 if (paneMode == PANE_MODE_LOCAL) paneMode = PANE_MODE_BOTH
                 persistSettings()
@@ -956,6 +988,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         remoteFilter = ""
         remoteChecked = emptySet()
         remoteHighlight = null
+        remoteCheckAnchor = null
         remoteLoading = false
         waitRequest = null
         queue.cancelAll()
@@ -964,14 +997,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         persistSettings()
     }
 
-    private fun reloadRemote(path: String, preserveSelection: Boolean) {
+    private fun reloadRemote(path: String, preserveSelection: Boolean, silent: Boolean = false) {
         val client = browseClient ?: return
         val generation = remoteGeneration
         val seq = ++remoteRequestSeq
-        remoteLoading = true
+        if (!silent) remoteLoading = true
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                browseMutex.withLock { runCatching { client.list(path, showHiddenFiles) } }
+                browseMutex.withLock {
+                    runCatching {
+                        try {
+                            client.list(path, showHiddenFiles)
+                        } catch (e: Exception) {
+                            // Idle FTP control connections are sometimes dropped while pooled
+                            // transfer connections stay busy. Reconnect and retry once before
+                            // treating the refresh as failed.
+                            if (generation != remoteGeneration || client !== browseClient) throw e
+                            client.open()
+                            client.list(path, showHiddenFiles)
+                        }
+                    }
+                }
             }
             if (generation != remoteGeneration || client !== browseClient || seq != remoteRequestSeq) return@launch
             remoteLoading = false
@@ -985,9 +1031,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     remoteChecked = emptySet()
                     remoteHighlight = null
+                    remoteCheckAnchor = null
                 }
             }.onFailure { e ->
-                setStatus(FtpClient.describeException(e, connectedSite?.trustInvalidCertificate == true), true)
+                if (!silent) {
+                    setStatus(FtpClient.describeException(e, connectedSite?.trustInvalidCertificate == true), true)
+                }
             }
         }
     }
@@ -1255,10 +1304,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun highlightRemote(name: String?) {
         remoteHighlight = name
+        remoteCheckAnchor = name
     }
 
     fun toggleRemoteChecked(name: String) {
         remoteChecked = if (name in remoteChecked) remoteChecked - name else remoteChecked + name
+        remoteCheckAnchor = name
+    }
+
+    /** Shift+click checks every visible row from the last anchor to [name]. */
+    fun selectRemoteRangeTo(name: String) {
+        val anchor = remoteCheckAnchor
+        if (anchor == null) {
+            remoteHighlight = name
+            remoteCheckAnchor = name
+            return
+        }
+        remoteChecked = checkedRange(remoteSorted, remoteChecked, anchor, name)
+        remoteHighlight = name
+    }
+
+    /** Ctrl+click toggles one row and makes it the new range anchor. */
+    fun toggleRemoteCheckedWithAnchor(name: String) {
+        remoteChecked = if (name in remoteChecked) remoteChecked - name else remoteChecked + name
+        remoteHighlight = name
+        remoteCheckAnchor = name
     }
 
     fun toggleRemoteAll() {
@@ -1273,6 +1343,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun clearRemoteSelection() {
         remoteChecked = emptySet()
         remoteHighlight = null
+        remoteCheckAnchor = null
     }
 
     fun reverseRemoteSelection() {
@@ -1290,6 +1361,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearRemoteChecks() {
         remoteChecked = emptySet()
+        remoteCheckAnchor = null
     }
 
     fun sortRemote(field: SortField) {
@@ -1465,12 +1537,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         requestDownload(remoteSelectionEntries())
     }
 
-    private suspend fun refreshAfterTransfer() {
+    private suspend fun refreshAfterTransfer(
+        silent: Boolean = false,
+        local: Boolean = true,
+        remote: Boolean = true
+    ) {
         val fs = currentLocal
-        reloadLocal(preserveSelection = true)
-        if (browseClient != null && fs != null) {
+        if (local) reloadLocal(preserveSelection = true, silent = silent)
+        if (remote && browseClient != null && fs != null) {
             // Let the view finish its current frame; the queue callback may fire from its worker.
-            reloadRemote(remotePath, preserveSelection = true)
+            reloadRemote(remotePath, preserveSelection = true, silent = silent)
+        }
+    }
+
+    /**
+     * Refresh the pane(s) affected by the running queue at most once per second. The
+     * final idle callback still does the complete refresh once the queue drains.
+     */
+    private fun refreshQueuePanesIfDue() {
+        val activeJobs = queue.jobs.value.filter {
+            it.status == TransferStatus.QUEUED || it.status == TransferStatus.RUNNING
+        }
+        if (activeJobs.isEmpty()) return
+        val now = System.currentTimeMillis()
+        synchronized(queuePaneRefreshLock) {
+            if (now - lastQueuePaneRefreshAt < 1000L) return
+            lastQueuePaneRefreshAt = now
+        }
+        val refreshLocal = activeJobs.any { !it.isUpload }
+        val refreshRemote = activeJobs.any { it.isUpload }
+        viewModelScope.launch {
+            refreshAfterTransfer(silent = true, local = refreshLocal, remote = refreshRemote)
         }
     }
 
@@ -1868,6 +1965,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (nowActive != active) {
                     active = nowActive
                     setTransferWakeLock(active)
+                }
+                if (nowActive) {
+                    refreshQueuePanesIfDue()
+                } else {
+                    synchronized(queuePaneRefreshLock) { lastQueuePaneRefreshAt = 0L }
                 }
             }
         }

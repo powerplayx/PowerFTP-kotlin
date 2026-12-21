@@ -1,0 +1,70 @@
+# Agent instructions — PowerFTP Kotlin
+
+PowerFTP Kotlin is the Android port of sibling `C:\Works\PowerFTP\PowerFTP-lazarus`.
+The two apps are expected to receive matching user-visible updates. The separate
+PowerFTP-lazarus agent writes parity handoffs here. Read the pending section before feature
+work or a release, and process every applicable item.
+
+## Parity workflow
+
+- After implementing a pending item, remove it from the pending list below and add a short
+  completion note here with the Kotlin version/build and the verification performed.
+- If Kotlin has a user-visible change that Lazarus lacks, add a pending entry to
+  `C:\Works\PowerFTP\PowerFTP-lazarus\AGENTS.md` and tell the user.
+- In your final reply, state which parity items remain pending.
+- Include device checks when the change affects Android UI behavior; the Xiaomi Pad 5
+  (`c5e9a38d`) is the usual tablet check target.
+
+## Pending handoff from PowerFTP-lazarus — 2026-12-20 (Lazarus 1.15, build 22)
+
+None pending. All four items from the 2026-12-20 Lazarus 1.15 handoff were completed in
+Kotlin 1.28 (build 78).
+
+## Pending handoff from PowerFTP-lazarus — 2026-12-21 (Lazarus 1.16, build 23)
+
+None pending. The Windows MSI Start Menu packaging change is desktop-only and has no Android
+equivalent.
+
+## Pending handoff from PowerFTP-lazarus — 2026-12-21 (Lazarus 1.17, build 24)
+
+None pending. Kotlin's pane overflow menu already includes New folder, Rename, and Delete;
+remote rename already uses the entered name for remote folders and files; the rename dialog
+pre-fill was fixed in 1.30.
+
+## Completed handoffs
+
+- **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
+  - **Lazarus 1.16 Windows MSI packaging:** not applicable to Android; no Kotlin change.
+  - **Lazarus 1.17 remote rename:** `remoteRename` already sent the entered `newName` for
+    remote folders/files. Added `FtpIntegrationTest.remoteRenameUsesEnteredNameForFoldersAndFiles`
+    covering a folder with contents and a file.
+  - **Rename dialog:** pressing Rename on a local or remote item left the edit box empty. It now
+    pre-fills the current item name, matching Lazarus. On Mi 10T Pro the dialog showed the
+    old name and editing it renamed the file; Honor Magic7 Pro also showed the pre-filled old
+    name. Remote rename already used the entered name and is covered by the new JVM test.
+  - **Pane popup-menu file actions:** Kotlin's pane overflow menu in `MainScreen.kt` already
+    includes New folder, Rename, and Delete; no code change was needed. Verified by inspecting
+    the local and remote pane menu option lists.
+
+- **2026-12-20 — Kotlin 1.28 (build 78) — Lazarus 1.15 (build 22):**
+  - **Refresh recovery:** `reloadRemote` now reconnects and retries the listing once after a
+    failure, still guarded by generation/client/request-sequence checks. Silent background
+    refreshes suppress errors. JVM test `reopenRestoresListingAfterControlConnectionDrops`;
+    Pad 5 refresh after stopping/restarting the Mi 10T Pro Serve receiver showed 33 items
+    with no error.
+  - **Active queue refresh:** the affected pane refreshes at most once per second while jobs
+    are queued/running, with the final idle refresh retained and active-transfer refresh
+    errors kept quiet. Pad 5 showed newly created folder targets during both a 4-file upload
+    and a 4-file download while the queue was still busy.
+  - **Animated target icons:** `core/TransferActivity.kt` matches running upload/download
+    targets, ancestor folder rows and temporary local `.powerftp-*.part` download names;
+    `FileRowIcon` draws the pulsing icon with a rotating accent ring. Pad 5 screenshots show
+    animated folder upload/download targets and an overwritten file target, with
+    accessibility `Transferring …`. `TransferActivityTest` covers the path matching.
+  - **Shift/Ctrl+click:** Android touch remains checkbox-based; an external mouse now supports
+    Shift+click range checking and Ctrl+click row toggling. `SelectionRangeTest` covers range
+    selection. Normal touch row/checkbox interactions were regression-checked on Pad 5; a
+    physical external mouse was unavailable, so the modifier-click gesture itself was not
+    physically exercised. The final R8 **1.28 release APK** was also installed and
+    re-tested on Pad 5 for FTPS connection, reconnect-after-Serve-restart, and animated
+    upload/download folder targets. Details: `docs/testing/parity-1.28.md`.

@@ -1,6 +1,14 @@
 package com.powerftp.kotlin.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +38,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,15 +48,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -67,6 +82,7 @@ import com.powerftp.kotlin.core.FileEntry
 import com.powerftp.kotlin.core.FileLocalFs
 import com.powerftp.kotlin.core.SortField
 import com.powerftp.kotlin.core.SortOrder
+import com.powerftp.kotlin.core.activeTransferRowNames
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -165,6 +181,11 @@ fun FilePaneCard(
     val loading = if (local) vm.localLoading else vm.remoteLoading
     val connected = if (local) true else vm.isConnected
     val connecting = if (local) false else vm.connecting
+    val queueJobs by vm.queueJobs.collectAsState()
+    val transferPanePath = if (local) vm.currentLocal?.displayPath.orEmpty() else vm.remotePath
+    val transferActiveNames = remember(entries, transferPanePath, local, queueJobs) {
+        activeTransferRowNames(entries, transferPanePath, local, queueJobs)
+    }
     val pathValue = if (local) vm.currentLocal?.displayPath.orEmpty() else if (connected) vm.remotePath else "Not connected"
     val pathEditable = if (local) vm.currentLocal is FileLocalFs else connected
     val allChecked = entries.isNotEmpty() && entries.all { it.name in checked }
@@ -202,6 +223,14 @@ fun FilePaneCard(
     val toggleOne: (FileEntry) -> Unit = { entry ->
         onActivate()
         if (local) vm.toggleLocalChecked(entry.name) else vm.toggleRemoteChecked(entry.name)
+    }
+    val shiftClick: (FileEntry) -> Unit = { entry ->
+        onActivate()
+        if (local) vm.selectLocalRangeTo(entry.name) else vm.selectRemoteRangeTo(entry.name)
+    }
+    val ctrlClick: (FileEntry) -> Unit = { entry ->
+        onActivate()
+        if (local) vm.toggleLocalCheckedWithAnchor(entry.name) else vm.toggleRemoteCheckedWithAnchor(entry.name)
     }
     val highlight: (FileEntry) -> Unit = { entry ->
         onActivate()
@@ -523,11 +552,14 @@ fun FilePaneCard(
                                                 entry = entry,
                                                 checked = entry.name in checked,
                                                 highlighted = entry.name == highlighted,
+                                                transferActive = entry.name in transferActiveNames,
                                                 showPermission = !local,
                                                 showOwner = !local,
                                                 columnWidths = widths,
                                                 onCheckedChange = { toggleOne(entry) },
                                                 onHighlight = { highlight(entry) },
+                                                onShiftClick = { shiftClick(entry) },
+                                                onCtrlClick = { ctrlClick(entry) },
                                                 onPrimary = { primary(entry) },
                                                 onLongClick = { longPress(entry) },
                                                 modifier = if (index == 0) {
@@ -852,17 +884,22 @@ private fun FileListRow(
     entry: FileEntry,
     checked: Boolean,
     highlighted: Boolean,
+    transferActive: Boolean,
     showPermission: Boolean,
     showOwner: Boolean,
     columnWidths: ColumnWidths,
     onCheckedChange: () -> Unit,
     onHighlight: () -> Unit,
+    onShiftClick: () -> Unit,
+    onCtrlClick: () -> Unit,
     onPrimary: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PfTheme.colors
     var focused by remember { mutableStateOf(false) }
+    val currentShiftClick = rememberUpdatedState(onShiftClick)
+    val currentCtrlClick = rememberUpdatedState(onCtrlClick)
     val shape = RoundedCornerShape(9.dp)
     Row(
         modifier = modifier
@@ -895,6 +932,27 @@ private fun FileListRow(
                     false
                 }
             }
+            .pointerInput(entry.name) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() } ?: continue
+                        val shift = event.keyboardModifiers.isShiftPressed
+                        val ctrl = event.keyboardModifiers.isCtrlPressed
+                        if (!shift && !ctrl) continue
+                        // Consume the whole press so combinedClickable does not also treat
+                        // this as a normal row highlight or double-click.
+                        down.consume()
+                        var released = false
+                        while (!released) {
+                            val next = awaitPointerEvent(PointerEventPass.Initial)
+                            next.changes.forEach { it.consume() }
+                            released = next.changes.none { it.pressed }
+                        }
+                        if (shift) currentShiftClick.value() else currentCtrlClick.value()
+                    }
+                }
+            }
             .combinedClickable(
                 onClick = onHighlight,
                 onDoubleClick = onPrimary,
@@ -914,11 +972,11 @@ private fun FileListRow(
             modifier = Modifier.width(columnWidths.name.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PfIcon(
-                icon = if (entry.isDirectory) R.drawable.ic_folder else R.drawable.ic_file,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = if (entry.isHidden) colors.hidden else if (entry.isDirectory) colors.folder else colors.file
+            FileRowIcon(
+                entry = entry,
+                transferring = transferActive,
+                tint = if (entry.isHidden) colors.hidden else if (entry.isDirectory) colors.folder else colors.file,
+                accent = colors.accent
             )
             Spacer(Modifier.width(6.dp))
             Text(
@@ -983,6 +1041,72 @@ private fun FileListRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun FileRowIcon(
+    entry: FileEntry,
+    transferring: Boolean,
+    tint: Color,
+    accent: Color
+) {
+    val icon = if (entry.isDirectory) R.drawable.ic_folder else R.drawable.ic_file
+    if (!transferring) {
+        PfIcon(
+            icon = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = tint
+        )
+        return
+    }
+    val transition = rememberInfiniteTransition(label = "file transfer")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing)
+        ),
+        label = "transfer ring angle"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.78f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "transfer icon pulse"
+    )
+    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+        PfIcon(
+            icon = icon,
+            contentDescription = "Transferring ${entry.name}",
+            modifier = Modifier
+                .size(16.dp)
+                .scale(pulse),
+            tint = tint
+        )
+        Canvas(
+            modifier = Modifier
+                .size(18.dp)
+                .rotate(angle)
+        ) {
+            val stroke = 2.dp.toPx()
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = 245f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2f, stroke / 2f),
+                size = androidx.compose.ui.geometry.Size(
+                    size.width - stroke,
+                    size.height - stroke
+                ),
+                style = Stroke(width = stroke)
+            )
+        }
     }
 }
 
