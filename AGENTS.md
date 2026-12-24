@@ -48,6 +48,25 @@ pre-fill was fixed in 1.30.
      (`LocalActivate`, `OpenLocalFile`); documented in
      [README.md](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/README.md).
 
+## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.27, build 34)
+
+1. **Grid column resizing and startup auto-fit**
+   - Lazarus now auto-fits grid column widths to the header captions and the contents of the
+     first loaded folder at startup (and for the remote pane on its first listing). After that,
+     any column divider can be dragged to resize it, including the Name column; hovering a
+     divider shows the horizontal resize cursor. Manual widths last for the session, and the
+     existing horizontal scrollbar handles overflow.
+   - Android-relevant behavior: `PaneCard.kt` already has draggable, persisted column widths and
+     stretches Name to the available width, but its defaults are fixed. Decide whether an
+     Android equivalent of content-based startup auto-fit is wanted (for example measuring
+     headers and visible rows on first load while keeping manual widths persisted). If adopted,
+     check the `AppViewModel.resetColumnWidths` reset path and the pane overflow menu, and
+     verify touch drag and external-mouse behavior on a device.
+   - Lazarus implementation:
+     [PowerFTP.FileListView.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.FileListView.pas)
+     (`AutoFitColumns`, `ColumnDividerAt`, `MouseDown`, `MouseMove`, `Paint`); documented in
+     [README.md](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/README.md).
+
 ## Completed handoffs
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
