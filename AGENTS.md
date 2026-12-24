@@ -67,6 +67,27 @@ pre-fill was fixed in 1.30.
      (`AutoFitColumns`, `ColumnDividerAt`, `MouseDown`, `MouseMove`, `Paint`); documented in
      [README.md](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/README.md).
 
+## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.28, build 35)
+
+1. **Configurable grid column order in Settings**
+   - Lazarus adds a **Column order…** button in Settings. Its dialog lists all six grid columns;
+     select a row and use Move up, Move down, Reset order, or Alt+Up/Down to reorder them. One
+     order is shared by both panes and persisted as `columnOrder` in `settings.json`. Local
+     panes skip the remote-only Permission and Owner columns; unknown or duplicate keys are
+     ignored and missing columns are appended in default order.
+   - Android-relevant behavior: `PaneCard.kt` currently renders a fixed `PaneColumn` order and
+     has no column-order setting. Decide whether to add equivalent reordering to Android
+     Settings, persist the order, and apply it to both panes while keeping Permission and Owner
+     remote-only. If adopted, verify the order controls and resulting pane layout on a device.
+   - Lazarus implementation:
+     [PowerFTP.SettingsForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.SettingsForm.pas)
+     (`TColumnOrderList`, `TColumnOrderForm`);
+     [PowerFTP.FileListView.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.FileListView.pas)
+     (`SetColumnOrder`, `BuildVisibleColumns`);
+     [PowerFTP.Storage.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Storage.pas);
+     [PowerFTP.Types.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Types.pas)
+     (`NormalizeColumnOrder`, `DefaultColumnOrder`).
+
 ## Completed handoffs
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
