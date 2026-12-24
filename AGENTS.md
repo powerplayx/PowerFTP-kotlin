@@ -31,6 +31,23 @@ None pending. Kotlin's pane overflow menu already includes New folder, Rename, a
 remote rename already uses the entered name for remote folders and files; the rename dialog
 pre-fill was fixed in 1.30.
 
+## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.26, build 33)
+
+1. **Local pane double-click opens files with the associated application**
+   - Lazarus now opens a local-pane file with the system-associated application on double-click
+     in every pane layout (Both, Local, Remote). Previously only Local mode opened the file; in
+     Both/Remote layouts a local file double-click started an upload. Folders still navigate,
+     and uploading remains available from the explicit Upload action.
+   - Android-relevant behavior: `AppViewModel.primaryLocalAction` currently starts an upload for
+     local files when `paneMode != PANE_MODE_LOCAL` and calls `openLocalFile` only in Local mode.
+     Match Lazarus by opening local files through the system-associated app in every pane layout,
+     keeping uploads on the Upload action. Verify double-tap/touch and external-mouse behavior
+     on a device.
+   - Lazarus implementation:
+     [PowerFTP.MainForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.MainForm.pas)
+     (`LocalActivate`, `OpenLocalFile`); documented in
+     [README.md](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/README.md).
+
 ## Completed handoffs
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
