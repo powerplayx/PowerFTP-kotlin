@@ -133,6 +133,29 @@ pre-fill was fixed in 1.30.
      [tests/test_server_client.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/tests/test_server_client.pas)
      (`TestResume`).
 
+## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.31, build 38)
+
+1. **Folder compare and sync**
+   - Lazarus adds a **Compare** button in the dual-pane rail. It scans the current local and
+     remote folders recursively and shows local-only, remote-only, local newer, remote newer, and
+     file/folder type-conflict entries with sizes and timestamps. From the dialog the user can
+     make the remote folder match the local folder or the local folder match the remote folder;
+     deletion of extra destination items is opt-in. Type conflicts are skipped for manual
+     resolution. Sync transfers use the normal transfer queue, and extra-item deletion uses the
+     existing local/remote delete workers.
+   - Android-relevant behavior: Kotlin currently has no folder compare/sync feature. Decide
+     whether to add an Android equivalent (status engine plus a compare screen or pane-menu
+     entry), mirror the same status categories and safety rules (delete extras off by default,
+     type conflicts skipped), and enqueue actions through `TransferQueue`. Verify scanning
+     large/remote trees and the sync flow on a device.
+   - Lazarus implementation:
+     [PowerFTP.Compare.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Compare.pas)
+     (`TCompareScanner`, `BuildComparePlan`);
+     [PowerFTP.CompareForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.CompareForm.pas);
+     [PowerFTP.MainForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.MainForm.pas)
+     (`CompareClicked`, `ExecuteComparePlan`);
+     [tests/test_compare.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/tests/test_compare.pas).
+
 ## Completed handoffs
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
