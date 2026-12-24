@@ -88,6 +88,26 @@ pre-fill was fixed in 1.30.
      [PowerFTP.Types.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Types.pas)
      (`NormalizeColumnOrder`, `DefaultColumnOrder`).
 
+## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.29, build 36)
+
+1. **Modified datetime display format**
+   - Lazarus now displays modification times in the local and remote file grids, Properties, and
+     the Serve **Last received** label as `yyyy-mm-dd hh:nn:ss` (zero-padded 24-hour time)
+     instead of `mmm d, hh:nn` or time-only. Unknown times still show an em dash. FTP wire
+     timestamps and exported metadata keep their RFC/ISO formats.
+   - Android-relevant behavior: `PaneCard.kt` `formatDate` (used by the grid Modified column
+     and `PropertiesDialog.kt`) currently uses `MMM dd HH:mm` / `MMM dd  yyyy`; `ServeScreen.kt`
+     formats the last-received time as `HH:mm:ss`. Update these display paths to
+     `yyyy-MM-dd HH:mm:ss` and keep the FTP protocol date formats unchanged. Verify grid,
+     Properties, and Serve displays on a device.
+   - Lazarus implementation:
+     [PowerFTP.Types.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Types.pas)
+     (`ModTimeText`);
+     [PowerFTP.MainForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.MainForm.pas)
+     (Properties);
+     [PowerFTP.ServeForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.ServeForm.pas)
+     (`UpdateStatus`); covered by `tests/test_core.pas` (`TestDateTimeText`).
+
 ## Completed handoffs
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
