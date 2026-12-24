@@ -108,6 +108,31 @@ pre-fill was fixed in 1.30.
      [PowerFTP.ServeForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.ServeForm.pas)
      (`UpdateStatus`); covered by `tests/test_core.pas` (`TestDateTimeText`).
 
+## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.30, build 37)
+
+1. **Resume interrupted uploads and downloads**
+   - Lazarus now keeps partial data and resumes both directions with the FTP `REST` byte offset.
+     Downloads retain `<local>.pftmp` after failure/cancel, query `SIZE`, send `REST offset` +
+     `RETR`, and continue appending before renaming into place. Uploads use a fingerprinted
+     hidden remote `.part` name, `REST offset` + `STOR`, and only then replace the destination;
+     servers without `REST` fall back to a full upload. The built-in server now implements
+     `REST STREAM` for `RETR` and `STOR`, keeps partial upload files on interruption, and
+     advertises `REST STREAM` in `FEAT`. Existing `Retry failed` queue tasks therefore resume.
+   - Android-relevant behavior: `FtpClient.uploadFile` currently writes directly with `STOR` and
+     `downloadFile` calls `handle.abort()` on failure (discarding partial data);
+     `FtpServer.kt` rejects `REST`/`APPE`. Decide and implement the matching Android resume
+     flow: keep partial downloads/uploads, query remote size, send `REST offset` before
+     `RETR`/`STOR`, and add server-side `REST STREAM` support. The SAF/local provider may not
+     allow random-access append, so handle its capabilities explicitly. Add retry tests and
+     verify interrupted large upload/download resume on a device.
+   - Lazarus implementation:
+     [PowerFTP.FTPClient.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.FTPClient.pas)
+     (`FTPUploadPartPath`, `LoginSecure`, `DownloadDirect`, `UploadDirect`, `UploadFile`);
+     [PowerFTP.Server.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Server.pas)
+     (`HandleRetr`, `HandleStor`, `REST`, `FEAT`);
+     [tests/test_server_client.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/tests/test_server_client.pas)
+     (`TestResume`).
+
 ## Completed handoffs
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
