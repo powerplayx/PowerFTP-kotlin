@@ -55,12 +55,13 @@ to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
-- **Button layout checks (2026-12-29, Honor Magic7 Pro — Android 17, and HONOR X7 / JMS-L09 —
-  Android 15):** both phones showed Serve and Compare in the top bar, Upload in the local
-  pane header, Download in the remote pane header, and no Export on the main screen. Serve
-  opened from the top bar and the Saved sites page still showed **Export** on both. On the
-  Magic7 the connected state enabled Upload, Download, and Compare, and each transfer button
-  reported its selection prompt.
+- **Button layout checks (2026-12-29, Honor Magic7 Pro — Android 17, HONOR X7 / JMS-L09 —
+  Android 15, and Xiaomi Pad 5 — Android 13):** all devices showed Serve and Compare in the
+  top bar, Upload in the local pane header, Download in the remote pane header, and no Export
+  on the main screen. Serve opened from the top bar and the Saved sites page still showed
+  **Export** on each. On the Magic7 the connected state enabled Upload, Download, and Compare,
+  and each transfer button reported its selection prompt. The Pad 5 1.31 release APK was
+  checked in portrait with stacked panes and landscape with side-by-side panes.
 - **1.31 parity checks (Honor Magic7 Pro, Android 17; Pad 5 not connected):** interrupted
   768 MiB FTPS upload and download transfers retained their `.part`/`.pftmp` data, resumed
   through **Retry failed**, and produced matching SHA-256 hashes. The compare screen
