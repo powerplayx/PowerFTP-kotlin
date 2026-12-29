@@ -129,10 +129,6 @@ fun PowerFtpApp(vm: AppViewModel) {
                 when (val screen = vm.screen) {
                     AppScreen.Main -> MainScreen(
                         vm = vm,
-                        onExport = {
-                            exportIncludePasswords = false
-                            showExportDialog = true
-                        },
                         onAddFolder = {
                             runCatching { treeLauncher.launch(null) }.onFailure { error ->
                                 vm.setStatus("Could not open the folder picker: ${error.message}", true)
@@ -154,6 +150,7 @@ fun PowerFtpApp(vm: AppViewModel) {
                     is AppScreen.SiteEditor -> SiteEditorScreen(vm, screen.siteId)
                     AppScreen.Serve -> ServeScreen(vm)
                     AppScreen.Queue -> QueueScreen(vm)
+                    AppScreen.Compare -> CompareScreen(vm)
                     AppScreen.Settings -> SettingsScreen(vm)
             is AppScreen.FolderChooser -> FolderChooserScreen(vm, screen.side, screen.localTransfer, screen.serveRoot)
                 }

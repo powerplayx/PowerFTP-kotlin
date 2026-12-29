@@ -108,55 +108,31 @@ pre-fill was fixed in 1.30.
      [PowerFTP.ServeForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.ServeForm.pas)
      (`UpdateStatus`); covered by `tests/test_core.pas` (`TestDateTimeText`).
 
-## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.30, build 37)
-
-1. **Resume interrupted uploads and downloads**
-   - Lazarus now keeps partial data and resumes both directions with the FTP `REST` byte offset.
-     Downloads retain `<local>.pftmp` after failure/cancel, query `SIZE`, send `REST offset` +
-     `RETR`, and continue appending before renaming into place. Uploads use a fingerprinted
-     hidden remote `.part` name, `REST offset` + `STOR`, and only then replace the destination;
-     servers without `REST` fall back to a full upload. The built-in server now implements
-     `REST STREAM` for `RETR` and `STOR`, keeps partial upload files on interruption, and
-     advertises `REST STREAM` in `FEAT`. Existing `Retry failed` queue tasks therefore resume.
-   - Android-relevant behavior: `FtpClient.uploadFile` currently writes directly with `STOR` and
-     `downloadFile` calls `handle.abort()` on failure (discarding partial data);
-     `FtpServer.kt` rejects `REST`/`APPE`. Decide and implement the matching Android resume
-     flow: keep partial downloads/uploads, query remote size, send `REST offset` before
-     `RETR`/`STOR`, and add server-side `REST STREAM` support. The SAF/local provider may not
-     allow random-access append, so handle its capabilities explicitly. Add retry tests and
-     verify interrupted large upload/download resume on a device.
-   - Lazarus implementation:
-     [PowerFTP.FTPClient.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.FTPClient.pas)
-     (`FTPUploadPartPath`, `LoginSecure`, `DownloadDirect`, `UploadDirect`, `UploadFile`);
-     [PowerFTP.Server.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Server.pas)
-     (`HandleRetr`, `HandleStor`, `REST`, `FEAT`);
-     [tests/test_server_client.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/tests/test_server_client.pas)
-     (`TestResume`).
-
-## Pending handoff from PowerFTP-lazarus — 2026-12-24 (Lazarus 1.31, build 38)
-
-1. **Folder compare and sync**
-   - Lazarus adds a **Compare** button in the dual-pane rail. It scans the current local and
-     remote folders recursively and shows local-only, remote-only, local newer, remote newer, and
-     file/folder type-conflict entries with sizes and timestamps. From the dialog the user can
-     make the remote folder match the local folder or the local folder match the remote folder;
-     deletion of extra destination items is opt-in. Type conflicts are skipped for manual
-     resolution. Sync transfers use the normal transfer queue, and extra-item deletion uses the
-     existing local/remote delete workers.
-   - Android-relevant behavior: Kotlin currently has no folder compare/sync feature. Decide
-     whether to add an Android equivalent (status engine plus a compare screen or pane-menu
-     entry), mirror the same status categories and safety rules (delete extras off by default,
-     type conflicts skipped), and enqueue actions through `TransferQueue`. Verify scanning
-     large/remote trees and the sync flow on a device.
-   - Lazarus implementation:
-     [PowerFTP.Compare.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.Compare.pas)
-     (`TCompareScanner`, `BuildComparePlan`);
-     [PowerFTP.CompareForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.CompareForm.pas);
-     [PowerFTP.MainForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.MainForm.pas)
-     (`CompareClicked`, `ExecuteComparePlan`);
-     [tests/test_compare.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/tests/test_compare.pas).
-
 ## Completed handoffs
+
+- **2026-12-24 — Kotlin 1.31 (build 81) — Lazarus 1.30 (build 37), 1.31 (build 38):**
+  - **Resume interrupted uploads and downloads:** `FtpClient` now negotiates `REST`, resumes
+    downloads through a local `.pftmp` partial, and uploads through a hidden fingerprinted
+    `.powerftp-<size>-<modified>.part` before replacing the destination. `FileLocalFs`
+    supports in-place append; SAF downloads deliberately fall back to the atomic full-file
+    path because append support is provider-dependent. `FtpServer` advertises
+    `REST STREAM`, implements offset `RETR`/`STOR`, and keeps interrupted upload data.
+    `TransferQueue.retryFailed` retries these partial transfers. JVM tests cover direct
+    interruption/resume, queue retry with a server restart, and the server protocol.
+    Honor Magic7 Pro (`PTP-N49`, Android 17) device checks interrupted 768 MiB upload and
+    download transfers by stopping Serve, confirmed the retained `.part`/`.pftmp` data,
+    retried from Queue, and verified matching SHA-256 after completion. Pad 5 was not
+    connected for this run.
+  - **Folder compare and sync:** added the recursive `FolderCompareScanner`/plan engine,
+    a **Compare** entry in both the dual-pane rail and compact transfer bar, and a
+    Compose compare screen showing local-only, remote-only, newer-either-side, and type
+    conflict entries with size/time details. Sync enqueues file copies through
+    `TransferQueue`; extra destination deletion is off by default, explicitly confirmed,
+    and uses the existing local/remote delete workers. Type conflicts are reported and
+    skipped. JVM tests cover all status categories and both mirror plans. The same Honor
+    Magic7 Pro run exercised scan results, upload-direction sync, a mirror download with
+    opt-in deletion, conflict preservation, and the final compare layout. Pad 5 was not
+    connected. Details: `docs/testing/parity-1.31.md`.
 
 - **2026-12-21 — Kotlin 1.30 (build 80) — Lazarus 1.16 (build 23), 1.17 (build 24):**
   - **Lazarus 1.16 Windows MSI packaging:** not applicable to Android; no Kotlin change.

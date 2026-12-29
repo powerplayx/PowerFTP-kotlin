@@ -259,13 +259,23 @@ fun FilePaneCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = if (local) "LOCAL" else "REMOTE",
-                    color = colors.accent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.1.sp
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (local) "LOCAL" else "REMOTE",
+                        color = colors.accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = countText,
+                        color = colors.textMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -273,7 +283,9 @@ fun FilePaneCard(
                         color = colors.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (!local) {
                         Spacer(Modifier.width(8.dp))
@@ -287,11 +299,17 @@ fun FilePaneCard(
                     }
                 }
             }
-            Text(
-                text = countText,
-                color = colors.textMuted,
-                fontSize = 11.sp,
-                maxLines = 1
+            Spacer(Modifier.width(8.dp))
+            PfButton(
+                text = if (local) "Upload" else "Download",
+                onClick = {
+                    onActivate()
+                    if (local) vm.uploadSelection() else vm.downloadSelection()
+                },
+                icon = if (local) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down,
+                style = if (local) PfButtonStyle.PRIMARY else PfButtonStyle.SECONDARY,
+                compact = true,
+                enabled = vm.isConnected
             )
         }
 
@@ -1107,86 +1125,6 @@ private fun FileRowIcon(
                 style = Stroke(width = stroke)
             )
         }
-    }
-}
-
-@Composable
-fun TransferBar(vm: AppViewModel, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PfButton(
-            text = "Upload",
-            onClick = { vm.uploadSelection() },
-            icon = R.drawable.ic_arrow_up,
-            style = PfButtonStyle.PRIMARY,
-            enabled = vm.isConnected,
-            compact = true,
-            modifier = Modifier.weight(1f).height(46.dp)
-        )
-        PfButton(
-            text = "Serve",
-            onClick = { vm.go(com.powerftp.kotlin.app.AppScreen.Serve) },
-            icon = R.drawable.ic_sites,
-            style = PfButtonStyle.SECONDARY,
-            compact = true,
-            modifier = Modifier.weight(1f).height(46.dp)
-        )
-        PfButton(
-            text = "Download",
-            onClick = { vm.downloadSelection() },
-            icon = R.drawable.ic_arrow_down,
-            style = PfButtonStyle.SECONDARY,
-            enabled = vm.isConnected,
-            compact = true,
-            modifier = Modifier.weight(1f).height(46.dp)
-        )
-    }
-}
-
-@Composable
-fun TransferRail(vm: AppViewModel, modifier: Modifier = Modifier) {
-    val colors = PfTheme.colors
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        PfButton(
-            text = "Upload",
-            onClick = { vm.uploadSelection() },
-            icon = R.drawable.ic_arrow_forward,
-            style = PfButtonStyle.PRIMARY,
-            enabled = vm.isConnected,
-            modifier = Modifier.fillMaxWidth().height(62.dp)
-        )
-        Spacer(Modifier.height(8.dp))
-        PfButton(
-            text = "Serve",
-            onClick = { vm.go(com.powerftp.kotlin.app.AppScreen.Serve) },
-            icon = R.drawable.ic_sites,
-            style = PfButtonStyle.SECONDARY,
-            modifier = Modifier.fillMaxWidth().height(62.dp)
-        )
-        Spacer(Modifier.height(8.dp))
-        PfButton(
-            text = "Download",
-            onClick = { vm.downloadSelection() },
-            icon = R.drawable.ic_arrow_back,
-            style = PfButtonStyle.SECONDARY,
-            enabled = vm.isConnected,
-            modifier = Modifier.fillMaxWidth().height(62.dp)
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "Moves checked items, or the highlighted row.",
-            color = colors.textMuted,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            textAlign = TextAlign.Center
-        )
     }
 }
 

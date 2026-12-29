@@ -6,7 +6,8 @@ package com.powerftp.kotlin.core
  * Uploads animate remote rows; downloads animate local rows. A directory row is active
  * when an active target is the same directory or is inside it, so ancestor folders of
  * active files are highlighted too. Temporary local download files use the
- * `.powerftp-*.part` name created by the local filesystem implementations.
+ * `.pftmp` name used for resumable downloads or the `.powerftp-*.part` staging
+ * name used by stores that cannot resume in place.
  */
 fun activeTransferRowNames(
     entries: List<FileEntry>,
@@ -80,7 +81,7 @@ fun activeTransferRowNames(
 }
 
 private fun isLocalTransferTempName(name: String): Boolean =
-    name.startsWith(".powerftp-") && name.endsWith(".part")
+    isCompareTempName(name)
 
 private fun normalizeLocalPath(path: String): String {
     var value = path.trim().replace('\\', '/').trimEnd('/')

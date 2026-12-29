@@ -85,6 +85,7 @@ class TransferActivityTest {
         val entries = listOf(
             FileEntry("file.bin", false),
             FileEntry(".powerftp-abc.part", false, isHidden = true),
+            FileEntry("file.bin.pftmp", false, isHidden = true),
             FileEntry("other.bin", false)
         )
         val names = activeTransferRowNames(
@@ -93,7 +94,7 @@ class TransferActivityTest {
             local = true,
             jobs = jobs
         )
-        assertEquals(setOf("file.bin", ".powerftp-abc.part"), names)
+        assertEquals(setOf("file.bin", ".powerftp-abc.part", "file.bin.pftmp"), names)
     }
 
     @Test fun downloadFolderMarksFolderAndNestedCurrentItem() {

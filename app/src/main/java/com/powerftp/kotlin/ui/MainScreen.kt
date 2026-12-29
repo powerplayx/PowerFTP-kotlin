@@ -83,7 +83,7 @@ private data class TextPrompt(
 )
 
 @Composable
-fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) {
+fun MainScreen(vm: AppViewModel, onAddFolder: () -> Unit) {
     val colors = PfTheme.colors
     val tv = LocalTvMode.current
     val initialFocus = remember { FocusRequester() }
@@ -213,7 +213,7 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
             val localVisible = vm.paneMode != PANE_MODE_REMOTE
             val remoteVisible = vm.paneMode != PANE_MODE_LOCAL
             Column(Modifier.fillMaxSize()) {
-                MainHeader(vm, wideHeader, initialFocus, onExport)
+                MainHeader(vm, wideHeader, initialFocus)
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (wideBody) {
@@ -232,8 +232,6 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
                                 )
                             }
                             if (localVisible && remoteVisible) {
-                                Spacer(Modifier.width(8.dp))
-                                TransferRail(vm, Modifier.width(136.dp).fillMaxHeight())
                                 Spacer(Modifier.width(8.dp))
                             }
                             if (remoteVisible) {
@@ -265,9 +263,7 @@ fun MainScreen(vm: AppViewModel, onExport: () -> Unit, onAddFolder: () -> Unit) 
                                         onDelete = { deletePrompt(PaneSide.REMOTE) },
                                         onChooseFolder = {}
                                     )
-                                    Spacer(Modifier.height(6.dp))
-                                    TransferBar(vm)
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     FilePaneCard(
                                         vm = vm,
                                         side = PaneSide.LOCAL,
@@ -487,12 +483,14 @@ private fun PaneModeSelector(vm: AppViewModel, compact: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
     ) {
-        Text(
-            text = "Panes",
-            color = colors.textMuted,
-            fontSize = if (compact) 11.sp else 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        if (!compact) {
+            Text(
+                text = "Panes",
+                color = colors.textMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
         PfComboBox(
             options = PANE_MODE_OPTIONS.map { paneModeDisplayName(it) },
             selectedIndex = PANE_MODE_OPTIONS.indexOf(vm.paneMode).coerceAtLeast(0),
@@ -507,8 +505,7 @@ private fun PaneModeSelector(vm: AppViewModel, compact: Boolean) {
 private fun MainHeader(
     vm: AppViewModel,
     wide: Boolean,
-    initialFocus: FocusRequester,
-    onExport: () -> Unit
+    initialFocus: FocusRequester
 ) {
     val colors = PfTheme.colors
     if (wide) {
@@ -539,10 +536,17 @@ private fun MainHeader(
                 style = PfButtonStyle.SECONDARY
             )
             PfButton(
-                text = "Export",
-                onClick = onExport,
-                icon = R.drawable.ic_upload,
+                text = "Serve",
+                onClick = { vm.go(AppScreen.Serve) },
+                icon = R.drawable.ic_sites,
                 style = PfButtonStyle.SECONDARY
+            )
+            PfButton(
+                text = "Compare",
+                onClick = { vm.startCompare() },
+                icon = R.drawable.ic_compare,
+                style = PfButtonStyle.SECONDARY,
+                enabled = vm.isConnected && vm.currentLocal != null
             )
             PaneModeSelector(vm, compact = false)
             PfIconButton(
@@ -561,6 +565,17 @@ private fun MainHeader(
                 Brand(compact = true)
                 Spacer(Modifier.width(2.dp))
                 Spacer(Modifier.weight(1f))
+                PfIconButton(
+                    icon = R.drawable.ic_sites,
+                    contentDescription = "Serve",
+                    onClick = { vm.go(AppScreen.Serve) }
+                )
+                PfIconButton(
+                    icon = R.drawable.ic_compare,
+                    contentDescription = "Compare",
+                    onClick = { vm.startCompare() },
+                    enabled = vm.isConnected && vm.currentLocal != null
+                )
                 PaneModeSelector(vm, compact = true)
             }
             Row(
@@ -585,11 +600,6 @@ private fun MainHeader(
                     icon = R.drawable.ic_sites,
                     contentDescription = "Saved sites",
                     onClick = { vm.go(AppScreen.Sites) }
-                )
-                PfIconButton(
-                    icon = R.drawable.ic_upload,
-                    contentDescription = "Export sites",
-                    onClick = onExport
                 )
                 PfIconButton(
                     icon = R.drawable.ic_settings,

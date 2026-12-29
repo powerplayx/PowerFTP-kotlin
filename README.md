@@ -5,7 +5,9 @@ FTP/FTPS client. It keeps the desktop app's local/remote pane model, saved sites
 queue, built-in receiver, and remote permission support.
 
 The same APK runs on phones, tablets, and Android TV. On wide screens the local and remote
-panes sit side by side; on narrower screens they stack with the transfer rail between them.
+panes sit side by side; on narrower screens they stack. **Upload** is in the local pane
+header, **Download** is in the remote pane header, and **Serve** and **Compare** are in the
+top bar. **Export** is available from the Saved sites page.
 
 ![PowerFTP Kotlin main screen](docs/screenshots/main.png)
 
@@ -13,24 +15,29 @@ panes sit side by side; on narrower screens they stack with the transfer rail be
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.30.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.30-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.31.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.31-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.30` (build 80, version code 81)
+- Package: `com.powerftp.kotlin` — version `1.31` (build 81, version code 82)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.30.apk
+adb install -r dist\PowerFTP-kotlin-1.31.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.30 pre-fills the current item name in the local/remote Rename dialog so the old
+Version 1.31 adds resumable interrupted uploads/downloads and recursive folder compare/sync.
+Downloads resume from a local `.pftmp` partial; uploads use a hidden fingerprinted remote
+`.part`, and the built-in Serve receiver supports `REST STREAM`. The new **Compare** action
+scans both current folders, lists local-only, remote-only, newer-either-side, and type
+conflict entries, and can sync in either direction through the transfer queue. Extra
+destination deletion is opt-in and type conflicts are skipped. Version 1.30 pre-fills the current item name in the local/remote Rename dialog so the old
 name can be edited instead of retyped. Version 1.29 keeps the local and remote panes stacked up/down whenever the device is in
 portrait orientation, regardless of screen width or UI scale; landscape keeps the
 side-by-side layout when wide enough. Version 1.28 recovers a dropped remote browsing connection by reconnecting and retrying the
@@ -48,6 +55,19 @@ to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
+- **Button layout checks (2026-12-29, Honor Magic7 Pro — Android 17, and HONOR X7 / JMS-L09 —
+  Android 15):** both phones showed Serve and Compare in the top bar, Upload in the local
+  pane header, Download in the remote pane header, and no Export on the main screen. Serve
+  opened from the top bar and the Saved sites page still showed **Export** on both. On the
+  Magic7 the connected state enabled Upload, Download, and Compare, and each transfer button
+  reported its selection prompt.
+- **1.31 parity checks (Honor Magic7 Pro, Android 17; Pad 5 not connected):** interrupted
+  768 MiB FTPS upload and download transfers retained their `.part`/`.pftmp` data, resumed
+  through **Retry failed**, and produced matching SHA-256 hashes. The compare screen
+  reported all difference categories, upload sync enqueued files/folder creation, and a
+  mirror download deleted only confirmed extra local items while preserving a type conflict.
+  The final R8 release completed a release-build compare scan and upload sync. See the
+  [1.31 parity test report](docs/testing/parity-1.31.md).
 - **1.28 parity checks (Xiaomi Pad 5, Android 13):** after stopping and restarting the Mi 10T
   Pro Serve receiver, a remote refresh reconnected and showed the new file (33 items, no
   error); an active folder upload and folder download both showed the target folder row while
@@ -115,11 +135,20 @@ Device checks:
   local tree, confirm overwrites, and copy or move files and folders recursively.
 - **Transfers** — file and folder upload/download, overwrite confirmation, two concurrent
   file copies, a two-worker FIFO queue, live byte and file counts, cancel current, retry
-  failed, and clear finished. Folder transfers enumerate hidden contents as well.
+  failed, and clear finished. Folder transfers enumerate hidden contents as well. Interrupted
+  uploads/downloads keep partial data and resume with `REST` when supported; servers without
+  `REST` support fall back to a full transfer. SAF downloads use the atomic full-file fallback.
+  The local pane header holds **Upload** and the remote pane header holds **Download**.
+- **Folder compare and sync** — **Compare** scans the current local and remote folders
+  recursively and reports local-only, remote-only, local newer, remote newer, and file/folder
+  type conflicts with sizes and timestamps. **Upload local → remote** and **Download remote
+  → local** make the chosen side win; extra destination deletion is off by default, explicitly
+  confirmed, and uses the normal delete workers. Type conflicts are skipped for manual
+  resolution. File copies are enqueued through the normal transfer queue.
 - **Saved sites and settings** — encrypted site passwords, normal site editor
-  (**Sites → New site**), export/import of the PowerFTP-sites format, Blue/Dark/Light themes,
-  hidden-file toggle, interface scaling, and an About card with the app version, build, and
-  version code.
+  (**Sites → New site**), export/import of the PowerFTP-sites format on the Saved sites page,
+  Blue/Dark/Light themes, hidden-file toggle, interface scaling, and an About card with the
+  app version, build, and version code.
 - **Serve mode** — a built-in FTP/FTPS server with receiver QR codes, served by a foreground
   service. Works with PowerFTP mobile and PowerFTP Kotlin clients.
 - **Android TV** — leanback launcher entry, D-pad focus handling, and a TV-mode preview flag.
@@ -213,7 +242,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31)
 versionCode = build + 1
 ```
 
@@ -224,7 +253,7 @@ builds and tests, and only advances the file after a successful build:
 # Build the next version (80 -> 81, producing 1.31)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.30 at build 80)
+# Rebuild the current version (for example 1.31 at build 81)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
@@ -254,14 +283,15 @@ project's debug signing configuration.
 ```
 
 The JVM suite covers listing parsing, path handling, wildcard filtering, local copy/move,
-storage and encryption, TLS identity, the transfer queue, FTP/FTPS round trips, and
-permission-mode normalization.
+storage and encryption, TLS identity, the transfer queue, FTP/FTPS round trips, resumable
+transfer partials and queue retry, folder compare plans/scanning, and permission-mode
+normalization.
 
 ## Project layout
 
 | Path | Purpose |
 | --- | --- |
-| `app/src/main/java/com/powerftp/kotlin/core/` | Pure Kotlin engine: FTP/FTPS client and server, listing parser, local filesystem, storage, transfer queue, permission modes |
+| `app/src/main/java/com/powerftp/kotlin/core/` | Pure Kotlin engine: FTP/FTPS client and server, listing parser, local filesystem, storage, transfer queue, resume and compare engines, permission modes |
 | `app/src/main/java/com/powerftp/kotlin/app/` | Android integration: ViewModel, SAF local folders, Keystore cipher, Serve foreground service, storage access |
 | `app/src/main/java/com/powerftp/kotlin/ui/` | Compose screens: main panes, sites, Serve, queue, folder chooser, settings |
 | `app/src/test/java/com/powerftp/kotlin/core/` | JVM unit and integration tests |
@@ -274,7 +304,9 @@ permission-mode normalization.
 
 ## Known limits and differences
 
-- Implicit FTPS, SFTP, resume, and folder synchronization are not implemented.
+- Implicit FTPS and SFTP are not implemented. Resume needs server support for `REST STREAM`
+  (other servers fall back to full transfers); SAF downloads also use the non-resumable
+  atomic fallback.
 - Remote permission changes require server-side `SITE CHMOD`.
 - The built-in Serve server is passive-only and serves a file-backed folder.
 - All files access is required for raw shared-storage paths such as `/storage/emulated/0`.

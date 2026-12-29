@@ -63,6 +63,17 @@ class SafLocalFs(
         }
     }
 
+    override fun statEntry(name: String): FileEntry? {
+        val child = findChild(name) ?: return null
+        return FileEntry(
+            child.name,
+            child.isDirectory,
+            if (child.isDirectory) 0L else child.size,
+            child.modified,
+            isHidden = child.name.startsWith(".")
+        )
+    }
+
     override fun openInput(name: String): InputStream {
         val child = findChild(name) ?: throw IOException("The local item does not exist: $name")
         if (child.isDirectory) throw IOException("The selected item is not a file: $name")

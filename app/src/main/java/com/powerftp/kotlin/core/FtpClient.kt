@@ -71,6 +71,7 @@ class FtpClient(private val site: SiteProfile) : Closeable {
     private var sslContext: SSLContext? = null
     private var dataPrivate = false
     private var supportsMlsd = false
+    private var supportsRest = false
     private val knownDirectories = HashSet<String>()
     /** Reused for every upload/download on this connection; small-file transfers avoid
      * allocating a fresh 256 KiB buffer for each file. */
@@ -100,6 +101,7 @@ class FtpClient(private val site: SiteProfile) : Closeable {
         cancelled = false
         dataPrivate = false
         supportsMlsd = false
+        supportsRest = false
         sslContext = null
         control = null
         controlSocket = null
@@ -170,6 +172,7 @@ class FtpClient(private val site: SiteProfile) : Closeable {
         supportsMlsd = feat?.message?.lineSequence()?.any { it.trim().startsWith("MLSD", ignoreCase = true) } == true
         val type = command("TYPE I")
         if (!type.isPositive) throw FtpException("The server refused binary mode: ${describeResponse(type)}", type.code)
+        supportsRest = runCatching { command("REST 0").code == 350 }.getOrDefault(false)
     }
 
     override fun close() {
@@ -462,11 +465,42 @@ class FtpClient(private val site: SiteProfile) : Closeable {
             validateRemotePath(normalized)
             acquireTransferSlot()
             try {
-                source.openInput(sourceName).use { input ->
-                    sendData("STOR $normalized") { output ->
-                        copyStream(input, output, progress)
+                val sourceEntry = try { source.statEntry(sourceName) } catch (_: Exception) { null }
+                if (!supportsRest || sourceEntry == null) {
+                    source.openInput(sourceName).use { input ->
+                        sendData("STOR $normalized") { output ->
+                            copyStream(input, output, progress)
+                        }
                     }
+                    return@guard
                 }
+                val partPath = uploadPartPath(normalized, sourceEntry.size, sourceEntry.modified)
+                val existingPartSize = fileSize(partPath)
+                val offset = if (existingPartSize != null &&
+                    existingPartSize >= 0 && existingPartSize <= sourceEntry.size
+                ) existingPartSize else 0L
+                if (existingPartSize == null || existingPartSize != sourceEntry.size) {
+                    sendData("STOR $partPath", restOffset = offset) { output, effectiveOffset ->
+                        if (effectiveOffset > 0) progress(effectiveOffset)
+                        source.openInput(sourceName).use { input ->
+                            skipFully(input, effectiveOffset)
+                            copyStream(input, output, progress)
+                        }
+                    }
+                } else if (existingPartSize > 0) {
+                    // The interrupted attempt saved every byte but did not get to rename
+                    // the part. Finish without transferring the payload again.
+                    progress(existingPartSize)
+                }
+                // A server may acknowledge the data connection before all bytes exist.
+                // Do not replace the destination unless the complete part is visible.
+                val uploadedSize = fileSize(partPath)
+                if (uploadedSize != null && uploadedSize != sourceEntry.size) {
+                    throw FtpException(
+                        "Upload incomplete: expected ${sourceEntry.size} bytes but stored $uploadedSize bytes. Retry to resume."
+                    )
+                }
+                replaceRemoteFileWithPart(partPath, normalized)
             } finally {
                 transferGate.release()
             }
@@ -483,20 +517,88 @@ class FtpClient(private val site: SiteProfile) : Closeable {
             val normalized = FtpPaths.normalizeRemoteFile(remoteFilePath)
             validateRemotePath(normalized)
             acquireTransferSlot()
+            var handle: LocalWriteHandle? = null
+            var committed = false
             try {
-                val handle = target.openWrite(localName)
-                try {
-                    receiveData("RETR $normalized") { input ->
-                        copyStream(input, handle.output, progress)
-                    }
-                    handle.commit()
-                } catch (e: Exception) {
-                    handle.abort()
-                    throw e
+                val remoteSize = if (supportsRest) fileSize(normalized) else null
+                val partialSize = if (target.supportsResumableDownloads) {
+                    target.partialDownloadSize(localName)
+                } else {
+                    0L
                 }
+                val wantedOffset = if (partialSize > 0 &&
+                    (remoteSize == null || partialSize <= remoteSize)
+                ) partialSize else 0L
+                val resumeOffset = if (target.supportsResumableDownloads) {
+                    target.resumableDownloadOffset(localName, wantedOffset)
+                } else {
+                    0L
+                }
+                var written = 0L
+                receiveData("RETR $normalized", restOffset = resumeOffset) { input, effectiveOffset ->
+                    if (effectiveOffset > 0) progress(effectiveOffset)
+                    val opened = target.openDownloadWrite(localName, effectiveOffset)
+                    handle = opened
+                    if (effectiveOffset > 0 && opened.startOffset != effectiveOffset) {
+                        throw FtpException("The local partial file changed before the download could resume.")
+                    }
+                    val copied = copyStream(input, opened.output, progress)
+                    written = opened.startOffset + copied
+                }
+                if (remoteSize != null && written != remoteSize) {
+                    throw FtpException(
+                        "Download incomplete: expected $remoteSize bytes but received $written bytes. Retry to resume."
+                    )
+                }
+                handle?.commit()
+                committed = true
             } finally {
+                if (!committed) {
+                    try { handle?.preserve() } catch (_: Exception) {}
+                }
                 transferGate.release()
             }
+        }
+    }
+
+    /** Queries SIZE for a remote file. Returns null when the server cannot report it. */
+    fun fileSize(remoteFilePath: String): Long? = guard {
+        val normalized = FtpPaths.normalizeRemoteFile(remoteFilePath)
+        validateRemotePath(normalized)
+        val response = command("SIZE $normalized")
+        when {
+            response.code == 213 -> response.message.trim().substringBefore(' ').toLongOrNull()
+            response.code in 500..504 || response.code == 550 -> null
+            else -> throw FtpException("Could not get remote file size: ${describeResponse(response)}", response.code)
+        }
+    }
+
+    /**
+     * Moves a completed part over the destination. Most servers reject RNTO when the
+     * destination exists, so retry once after removing the old file.
+     */
+    private fun replaceRemoteFileWithPart(partPath: String, destinationPath: String) {
+        var first = command("RNFR $partPath")
+        if (first.code != 350) {
+            throw FtpException("Could not finalize uploaded file: ${describeResponse(first)}", first.code)
+        }
+        var second = command("RNTO $destinationPath")
+        if (!second.isPositive) {
+            try {
+                deleteFile(destinationPath)
+            } catch (e: FtpException) {
+                // A missing destination is expected when the first RNTO failed for
+                // another reason; the retry below reports any real problem.
+                if (e.code != 550) throw e
+            }
+            first = command("RNFR $partPath")
+            if (first.code != 350) {
+                throw FtpException("Could not finalize uploaded file: ${describeResponse(first)}", first.code)
+            }
+            second = command("RNTO $destinationPath")
+        }
+        if (!second.isPositive) {
+            throw FtpException("Could not finalize uploaded file: ${describeResponse(second)}", second.code)
         }
     }
 
@@ -816,17 +918,29 @@ class FtpClient(private val site: SiteProfile) : Closeable {
         return ssl
     }
 
-    private fun receiveData(commandText: String, consume: (InputStream) -> Unit) {
+    private fun receiveData(commandText: String, consume: (InputStream) -> Unit) =
+        receiveData(commandText, 0L) { input, _ -> consume(input) }
+
+    private fun receiveData(
+        commandText: String,
+        restOffset: Long,
+        consume: (InputStream, Long) -> Unit
+    ) {
         val endpoint = prepareDataEndpoint()
         var stream: InputStream? = null
         var socket: Socket? = null
         try {
+            var effectiveOffset = restOffset
+            if (effectiveOffset > 0) {
+                val marker = command("REST $effectiveOffset")
+                if (marker.code != 350) effectiveOffset = 0L
+            }
             sendCommand(commandText)
             val response = readResponse()
             if (!response.isPreliminary) throw FtpException("Transfer failed: ${describeResponse(response)}", response.code)
             socket = acquireDataSocket(endpoint)
             stream = socket.getInputStream()
-            consume(stream)
+            consume(stream, effectiveOffset)
             try { stream.close() } catch (_: Exception) {}
             stream = null
             try { socket.close() } catch (_: Exception) {}
@@ -844,16 +958,28 @@ class FtpClient(private val site: SiteProfile) : Closeable {
         }
     }
 
-    private fun sendData(commandText: String, produce: (OutputStream) -> Unit) {
+    private fun sendData(commandText: String, produce: (OutputStream) -> Unit) =
+        sendData(commandText, 0L) { output, _ -> produce(output) }
+
+    private fun sendData(
+        commandText: String,
+        restOffset: Long,
+        produce: (OutputStream, Long) -> Unit
+    ) {
         val endpoint = prepareDataEndpoint()
         var socket: Socket? = null
         try {
+            var effectiveOffset = restOffset
+            if (effectiveOffset > 0) {
+                val marker = command("REST $effectiveOffset")
+                if (marker.code != 350) effectiveOffset = 0L
+            }
             sendCommand(commandText)
             val response = readResponse()
             if (!response.isPreliminary) throw FtpException("Transfer failed: ${describeResponse(response)}", response.code)
             socket = acquireDataSocket(endpoint)
             val output = socket.getOutputStream()
-            produce(output)
+            produce(output, effectiveOffset)
             output.flush()
             // Closing the socket (not just the stream) sends EOF and the TLS close_notify.
             try { socket.close() } catch (_: Exception) {}
@@ -890,16 +1016,34 @@ class FtpClient(private val site: SiteProfile) : Closeable {
         return if (utf8.contains('\uFFFD')) String(data, Charsets.ISO_8859_1) else utf8
     }
 
-    private fun copyStream(input: InputStream, output: OutputStream, progress: (Long) -> Unit) {
+    private fun copyStream(input: InputStream, output: OutputStream, progress: (Long) -> Unit): Long {
         val buffer = transferBuffer
+        var total = 0L
         while (true) {
             if (cancelled) throw FtpException("The operation was canceled.")
             val read = input.read(buffer)
             if (read <= 0) break
             output.write(buffer, 0, read)
+            total += read
             progress(read.toLong())
         }
         output.flush()
+        return total
+    }
+
+    private fun skipFully(input: InputStream, offset: Long) {
+        var remaining = offset.coerceAtLeast(0L)
+        while (remaining > 0) {
+            val skipped = input.skip(remaining)
+            if (skipped > 0) {
+                remaining -= skipped
+            } else {
+                if (input.read() < 0) {
+                    throw FtpException("The local file is shorter than the resume position.")
+                }
+                remaining--
+            }
+        }
     }
 
     /**

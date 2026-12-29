@@ -22,8 +22,15 @@ sealed interface LocalLocation {
  */
 interface LocalWriteHandle {
     val output: OutputStream
+    /** Bytes already present in the partial target when this handle was opened. */
+    val startOffset: Long get() = 0L
     fun commit()
     fun abort()
+    /**
+     * Closes the handle without committing or discarding a resumable download part.
+     * Stores that cannot resume fall back to [abort].
+     */
+    fun preserve() = abort()
 }
 
 /**
@@ -38,8 +45,22 @@ interface LocalFs {
     val fileDirectory: File?
 
     fun listEntries(): List<FileEntry>
+    /** Metadata for one direct child when the store can provide it more cheaply than listing. */
+    fun statEntry(name: String): FileEntry? = listEntries().firstOrNull { it.name == name }
     fun openInput(name: String): InputStream
     fun openWrite(name: String): LocalWriteHandle
+    /**
+     * Whether downloads to this store can continue an existing partial file in place.
+     * File-backed folders support this; SAF document providers may reject append mode, so
+     * their implementation deliberately uses the atomic full-download fallback.
+     */
+    val supportsResumableDownloads: Boolean get() = false
+    /** Size of an existing resumable download part, or zero when there is none. */
+    fun partialDownloadSize(name: String): Long = 0L
+    /** Returns the offset at which a resumable download may actually continue. */
+    fun resumableDownloadOffset(name: String, desiredOffset: Long): Long = 0L
+    /** Opens the target for a resumed download at [offset], or starts a fresh one. */
+    fun openDownloadWrite(name: String, offset: Long): LocalWriteHandle = openWrite(name)
     fun createDirectory(name: String)
     fun deleteEntry(name: String, recursive: Boolean)
     fun renameEntry(oldName: String, newName: String)
@@ -63,6 +84,7 @@ class FileLocalFs(directory: File, rootDirectory: File) : LocalFs {
     override val location: LocalLocation = LocalLocation.FileDir(dir.path)
     override val displayPath: String get() = dir.path
     override val fileDirectory: File get() = dir
+    override val supportsResumableDownloads: Boolean = true
 
     override fun listEntries(): List<FileEntry> {
         val children = dir.listFiles() ?: throw IOException("Cannot read local folder: ${dir.path}")
@@ -85,6 +107,23 @@ class FileLocalFs(directory: File, rootDirectory: File) : LocalFs {
         return result
     }
 
+    override fun statEntry(name: String): FileEntry? {
+        if (!FtpPaths.isValidRemoteName(name)) return null
+        val child = rawChild(name)
+        if (!child.exists() || isSymbolicLink(child)) return null
+        return try {
+            FileEntry(
+                name = child.name,
+                isDirectory = child.isDirectory,
+                size = if (child.isDirectory) 0L else child.length(),
+                modified = child.lastModified(),
+                isHidden = child.name.startsWith(".")
+            )
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
     override fun openInput(name: String): InputStream {
         val child = resolveExisting(name)
         if (!child.isFile) throw IOException("The selected item is not a file: $name")
@@ -98,10 +137,52 @@ class FileLocalFs(directory: File, rootDirectory: File) : LocalFs {
             throw IOException("A local folder with the same name already exists: $name")
         }
         val temp = File(dir, ".powerftp-${UUID.randomUUID()}.part")
-        val stream = FileOutputStream(temp)
+        return fileWriteHandle(name, target, temp, appendOffset = 0L, deleteOnAbort = true)
+    }
+
+    override fun partialDownloadSize(name: String): Long {
+        requireLocalName(name)
+        val temp = downloadPart(name)
+        return try {
+            if (temp.isFile && !isSymbolicLink(temp)) temp.length() else 0L
+        } catch (_: SecurityException) {
+            0L
+        }
+    }
+
+    override fun resumableDownloadOffset(name: String, desiredOffset: Long): Long {
+        if (desiredOffset <= 0) return 0L
+        return if (partialDownloadSize(name) == desiredOffset) desiredOffset else 0L
+    }
+
+    override fun openDownloadWrite(name: String, offset: Long): LocalWriteHandle {
+        requireLocalName(name)
+        val target = rawChild(name)
+        if (target.exists() && target.isDirectory) {
+            throw IOException("A local folder with the same name already exists: $name")
+        }
+        val temp = downloadPart(name)
+        if (temp.exists() && isSymbolicLink(temp)) {
+            throw IOException("The partial download is a link, which is not allowed in local storage.")
+        }
+        val start = if (offset > 0 && temp.isFile && temp.length() == offset) offset else 0L
+        return fileWriteHandle(name, target, temp, appendOffset = start, deleteOnAbort = true)
+    }
+
+    private fun downloadPart(name: String): File = File(dir, name + DOWNLOAD_PART_SUFFIX)
+
+    private fun fileWriteHandle(
+        name: String,
+        target: File,
+        temp: File,
+        appendOffset: Long,
+        deleteOnAbort: Boolean
+    ): LocalWriteHandle {
+        val stream = FileOutputStream(temp, appendOffset > 0)
         return object : LocalWriteHandle {
             private var finished = false
             override val output: OutputStream = stream
+            override val startOffset: Long = appendOffset
 
             override fun commit() {
                 if (finished) return
@@ -125,7 +206,17 @@ class FileLocalFs(directory: File, rootDirectory: File) : LocalFs {
                 if (finished) return
                 finished = true
                 try { stream.close() } catch (_: Exception) {}
-                try { temp.delete() } catch (_: Exception) {}
+                if (deleteOnAbort) try { temp.delete() } catch (_: Exception) {}
+            }
+
+            override fun preserve() {
+                if (finished) return
+                finished = true
+                try {
+                    stream.flush()
+                    stream.close()
+                } catch (_: Exception) {
+                }
             }
         }
     }

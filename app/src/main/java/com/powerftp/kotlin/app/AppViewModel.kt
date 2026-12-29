@@ -16,10 +16,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.powerftp.kotlin.core.AppSettings
 import com.powerftp.kotlin.core.ColumnWidths
+import com.powerftp.kotlin.core.CompareCancelledException
+import com.powerftp.kotlin.core.ComparePlan
+import com.powerftp.kotlin.core.ComparePlanKind
+import com.powerftp.kotlin.core.CompareSyncDirection
 import com.powerftp.kotlin.core.DEFAULT_MOBILE_THEME
 import com.powerftp.kotlin.core.DEFAULT_UI_SCALE_PERCENT
 import com.powerftp.kotlin.core.FileEntry
 import com.powerftp.kotlin.core.FileLocalFs
+import com.powerftp.kotlin.core.FolderCompareResult
+import com.powerftp.kotlin.core.FolderCompareScanner
 import com.powerftp.kotlin.core.FtpClient
 import com.powerftp.kotlin.core.FtpPaths
 import com.powerftp.kotlin.core.LocalFs
@@ -40,6 +46,7 @@ import com.powerftp.kotlin.core.TransferQueue
 import com.powerftp.kotlin.core.TransferStatus
 import com.powerftp.kotlin.core.THEME_OPTIONS
 import com.powerftp.kotlin.core.UI_SCALE_OPTIONS
+import com.powerftp.kotlin.core.buildComparePlan
 import com.powerftp.kotlin.core.filterEntriesByName
 import com.powerftp.kotlin.core.checkedRange
 import com.powerftp.kotlin.core.normalizeUnixMode
@@ -80,6 +87,24 @@ private data class LocalTransferPlan(
     val destinationDirectory: LocalFs,
     val conflicts: List<String>,
     val move: Boolean
+)
+
+private data class DeletePathTarget(
+    val relativePath: String,
+    val isDirectory: Boolean
+)
+
+private data class DeleteWorkerResult(
+    val completed: Int,
+    val failures: List<String>
+)
+
+private data class CompareSyncResult(
+    val queuedTransfers: Int,
+    val createdDirectories: Int,
+    val localDeletes: DeleteWorkerResult,
+    val remoteDeletes: DeleteWorkerResult,
+    val failures: List<String>
 )
 
 private class PropertyProgressReporter(
@@ -182,6 +207,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var storageAccessPromptRequest by mutableStateOf(0)
         private set
 
+    // Folder compare and sync ------------------------------------------------
+    var compareResult by mutableStateOf<FolderCompareResult?>(null)
+        private set
+    var compareScanning by mutableStateOf(false)
+        private set
+    var compareApplying by mutableStateOf(false)
+        private set
+    var compareProgress by mutableStateOf(0)
+        private set
+    var compareError by mutableStateOf("")
+        private set
+    var compareDeleteExtras by mutableStateOf(false)
+        private set
+
     @Volatile private var browseClient: FtpClient? = null
     private val browseMutex = Mutex()
     @Volatile private var remoteGeneration = 0
@@ -192,6 +231,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val queuePaneRefreshLock = Any()
     private var localCheckAnchor: String? = null
     private var remoteCheckAnchor: String? = null
+    private var compareGeneration = 0
+    @Volatile private var compareScanner: FolderCompareScanner? = null
+    private var compareLocalRoot: LocalFs? = null
+    private var compareRemoteRoot = "/"
+    private var compareSiteId: String? = null
 
     val selectedSite: SiteProfile?
         get() = sites.firstOrNull { it.id == selectedSiteId }
@@ -813,8 +857,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             clearSelection = true,
             wait = wait
         ) { fs ->
-            for (item in items) fs.deleteEntry(item.name, recursive = true)
+            val result = deleteLocalTargets(
+                fs,
+                items.map { DeletePathTarget(it.name, it.isDirectory) }
+            )
+            if (result.failures.isNotEmpty()) {
+                throw IOException(result.failures.take(3).joinToString("; "))
+            }
         }
+    }
+
+    /** Shared local delete worker for pane deletion and compare-mirror cleanup. */
+    private fun deleteLocalTargets(root: LocalFs, targets: List<DeletePathTarget>): DeleteWorkerResult {
+        val failures = ArrayList<String>()
+        var completed = 0
+        for (target in targets) {
+            try {
+                val parts = target.relativePath.split('/').filter { it.isNotEmpty() }
+                if (parts.isEmpty()) throw IOException("The item name is empty.")
+                val parent = resolveLocalDirectory(root, parts.dropLast(1))
+                parent.deleteEntry(parts.last(), recursive = target.isDirectory)
+                completed++
+            } catch (e: Exception) {
+                failures.add("${target.relativePath} - ${errorText(e)}")
+            }
+        }
+        return DeleteWorkerResult(completed, failures)
     }
 
     fun requestDeleteLocal() {
@@ -1231,31 +1299,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val result = withContext(Dispatchers.IO) {
                 browseMutex.withLock {
                     runCatching {
-                        val failures = ArrayList<String>()
-                        var completed = 0
-                        for (item in items) {
-                            val itemPath = if (item.isDirectory) {
-                                FtpPaths.combineRemoteDirectory(path, item.name)
-                            } else {
-                                FtpPaths.combineRemotePath(path, item.name)
-                            }
-                            try {
-                                if (item.isDirectory) {
-                                    val itemFailures = client.deleteRemoteDirectoryRecursive(itemPath)
-                                    if (itemFailures.isEmpty()) {
-                                        completed++
-                                    } else {
-                                        failures.addAll(itemFailures)
-                                    }
-                                } else {
-                                    client.deleteFile(itemPath)
-                                    completed++
-                                }
-                            } catch (e: Exception) {
-                                failures.add("$itemPath - ${FtpClient.describeException(e, trustInvalidCertificate)}")
-                            }
-                        }
-                        client.list(path, showHiddenFiles) to Triple(completed, failures, items.size)
+                        val deleted = deleteRemoteTargets(
+                            client,
+                            path,
+                            items.map { DeletePathTarget(it.name, it.isDirectory) },
+                            trustInvalidCertificate
+                        )
+                        client.list(path, showHiddenFiles) to deleted
                     }
                 }
             }
@@ -1263,7 +1313,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (generation != remoteGeneration || client !== browseClient || seq != remoteRequestSeq) return@launch
             remoteLoading = false
             result.onSuccess { (entries, summary) ->
-                val (completed, failures, total) = summary
+                val completed = summary.completed
+                val failures = summary.failures
+                val total = items.size
                 remoteEntries = entries
                 remoteChecked = emptySet()
                 remoteHighlight = null
@@ -1281,6 +1333,42 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 setStatus(FtpClient.describeException(e, connectedSite?.trustInvalidCertificate == true), true)
             }
         }
+    }
+
+    /** Shared remote delete worker for pane deletion and compare-mirror cleanup. */
+    private fun deleteRemoteTargets(
+        client: FtpClient,
+        rootPath: String,
+        targets: List<DeletePathTarget>,
+        trustInvalidCertificate: Boolean
+    ): DeleteWorkerResult {
+        val base = FtpPaths.normalizeRemoteDirectory(rootPath)
+        val failures = ArrayList<String>()
+        var completed = 0
+        for (target in targets) {
+            val relative = target.relativePath.trim('/')
+            if (relative.isEmpty()) {
+                failures.add("${target.relativePath} - The item name is empty.")
+                continue
+            }
+            val itemPath = if (target.isDirectory) {
+                FtpPaths.normalizeRemoteDirectory(base + relative)
+            } else {
+                FtpPaths.normalizeRemoteFile(base + relative)
+            }
+            try {
+                if (target.isDirectory) {
+                    val itemFailures = client.deleteRemoteDirectoryRecursive(itemPath)
+                    if (itemFailures.isEmpty()) completed++ else failures.addAll(itemFailures)
+                } else {
+                    client.deleteFile(itemPath)
+                    completed++
+                }
+            } catch (e: Exception) {
+                failures.add("$itemPath - ${FtpClient.describeException(e, trustInvalidCertificate)}")
+            }
+        }
+        return DeleteWorkerResult(completed, failures)
     }
 
     fun requestDeleteRemote() {
@@ -1569,6 +1657,321 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             refreshAfterTransfer(silent = true, local = refreshLocal, remote = refreshRemote)
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Folder compare and sync
+    // -------------------------------------------------------------------------
+
+    fun startCompare() {
+        val local = currentLocal
+        val site = connectedSite
+        if (!isConnected || browseClient == null || site == null || local == null) {
+            setStatus("Connect to a site and open a local folder before comparing.", true)
+            return
+        }
+        val remote = FtpPaths.normalizeRemoteDirectory(remotePath)
+        val generation = ++compareGeneration
+        compareScanner?.requestCancel()
+        val scanner = FolderCompareScanner(local, remote, site.cloneSite())
+        compareScanner = scanner
+        compareLocalRoot = local
+        compareRemoteRoot = remote
+        compareSiteId = site.id
+        compareResult = null
+        compareError = ""
+        compareProgress = 0
+        compareScanning = true
+        compareApplying = false
+        compareDeleteExtras = false
+        screen = AppScreen.Compare
+        setStatus("Scanning folders for differences…")
+        viewModelScope.launch {
+            var lastReported = -1
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    scanner.scan { count ->
+                        if (count != 1 && count - lastReported < 10) return@scan
+                        lastReported = count
+                        viewModelScope.launch {
+                            if (generation == compareGeneration && scanner === compareScanner) {
+                                compareProgress = count
+                            }
+                        }
+                    }
+                }
+            }
+            if (generation != compareGeneration || scanner !== compareScanner) return@launch
+            compareScanning = false
+            result.onSuccess { compared ->
+                compareResult = compared
+                compareProgress = compared.totalCompared
+                val word = if (compared.differenceCount == 1) "difference" else "differences"
+                setStatus("Compared ${compared.totalCompared} item(s): ${compared.differenceCount} $word.")
+            }.onFailure { error ->
+                if (error is CompareCancelledException) {
+                    compareError = "The folder comparison was cancelled."
+                    setStatus("Folder comparison cancelled.")
+                } else {
+                    val message = errorText(error)
+                    compareError = message
+                    setStatus("Compare failed: $message", true)
+                }
+            }
+        }
+    }
+
+    fun cancelCompareScan() {
+        if (!compareScanning) return
+        compareScanner?.requestCancel()
+        setStatus("Cancelling folder comparison…")
+    }
+
+    fun closeCompare() {
+        if (compareApplying) return
+        compareGeneration++
+        compareScanner?.requestCancel()
+        compareScanner = null
+        compareScanning = false
+        waitRequest = null
+        screen = AppScreen.Main
+    }
+
+    fun changeCompareDeleteExtras(value: Boolean) {
+        if (!compareApplying) compareDeleteExtras = value
+    }
+
+    fun requestCompareSync(direction: CompareSyncDirection) {
+        if (compareScanning || compareApplying) return
+        val result = compareResult ?: return
+        val plan = buildComparePlan(result, direction, compareDeleteExtras)
+        if (plan.items.isEmpty()) {
+            val conflictText = if (plan.conflictCount > 0) {
+                " ${plan.conflictCount} type conflict(s) must be resolved manually."
+            } else {
+                ""
+            }
+            setStatus("Nothing to sync in that direction.$conflictText")
+            return
+        }
+        if (plan.deletionCount > 0) {
+            val target = if (direction == CompareSyncDirection.UPLOAD) "remote" else "local"
+            val action = if (direction == CompareSyncDirection.UPLOAD) {
+                "make the remote folder match local"
+            } else {
+                "make the local folder match remote"
+            }
+            confirmRequest = ConfirmRequest(
+                title = "Delete extra $target items?",
+                message = "This will $action and permanently delete ${plan.deletionCount} extra destination " +
+                    "item(s). Type conflicts stay untouched. This cannot be undone.",
+                confirmLabel = "Delete and sync",
+                destructive = true
+            ) {
+                confirmRequest = null
+                performCompareSync(plan)
+            }
+        } else {
+            performCompareSync(plan)
+        }
+    }
+
+    private fun performCompareSync(plan: ComparePlan) {
+        if (compareApplying || compareScanning) return
+        val local = compareLocalRoot
+        val site = connectedSite
+        val client = browseClient
+        if (local == null || site == null || client == null) {
+            setStatus("The comparison is no longer connected. Refresh it and try again.", true)
+            return
+        }
+        val remote = compareRemoteRoot
+        val generation = compareGeneration
+        compareApplying = true
+        waitRequest = WaitRequest(
+            title = "Preparing folder sync",
+            message = "Creating folders, queuing transfers, and removing extra destination items where requested."
+        )
+        viewModelScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                runCatching {
+                    browseMutex.withLock {
+                        prepareCompareSync(client, local, remote, site, plan)
+                    }
+                }
+            }
+            waitRequest = null
+            compareApplying = false
+            if (generation != compareGeneration) return@launch
+            prepared.onSuccess { outcome ->
+                // The plan is now handed to the queue and delete workers. Leave the
+                // comparison when it is requested again by starting a fresh scan.
+                compareGeneration++
+                compareScanner = null
+                compareLocalRoot = null
+                screen = AppScreen.Main
+                reloadLocal(preserveSelection = true, silent = true)
+                if (browseClient === client) {
+                    reloadRemote(remotePath, preserveSelection = true, silent = true)
+                }
+                val deleted = outcome.localDeletes.completed + outcome.remoteDeletes.completed
+                val message = buildString {
+                    append("Queued ${outcome.queuedTransfers} sync transfer(s)")
+                    if (outcome.createdDirectories > 0) {
+                        append(", created ${outcome.createdDirectories} folder(s)")
+                    }
+                    if (deleted > 0) append(", deleted $deleted extra item(s)")
+                    append(".")
+                }
+                if (outcome.failures.isEmpty()) {
+                    setStatus(message)
+                } else {
+                    val preview = outcome.failures.take(3).joinToString("; ")
+                    val more = if (outcome.failures.size > 3) " (+${outcome.failures.size - 3} more)" else ""
+                    setStatus("$message Some actions failed: $preview$more", true)
+                }
+            }.onFailure { error ->
+                val message = errorText(error)
+                compareError = message
+                setStatus("Could not prepare folder sync: $message", true)
+            }
+        }
+    }
+
+    /**
+     * Runs on an IO thread while the browse connection is locked. File copies are only
+     * enqueued; the transfer queue performs them on its own connections.
+     */
+    private fun prepareCompareSync(
+        client: FtpClient,
+        localRoot: LocalFs,
+        remoteRoot: String,
+        site: SiteProfile,
+        plan: ComparePlan
+    ): CompareSyncResult {
+        // The compare scan uses its own connection. The browser connection may have
+        // idled out while a large remote tree was scanned, so refresh it before remote
+        // folder creation or deletion reuses it.
+        client.open()
+        val failures = ArrayList<String>()
+        var createdDirectories = 0
+        val remoteDirectories = plan.items.filter { it.kind == ComparePlanKind.CREATE_REMOTE_DIR }
+            .sortedBy { it.remoteRelativePath.count { char -> char == '/' } }
+        for (item in remoteDirectories) {
+            val path = FtpPaths.normalizeRemoteDirectory(
+                joinRemoteRelative(remoteRoot, item.remoteRelativePath)
+            )
+            client.ensureDirectory(path)
+            createdDirectories++
+        }
+        val localDirectories = plan.items.filter { it.kind == ComparePlanKind.CREATE_LOCAL_DIR }
+            .sortedBy { it.localRelativePath.count { char -> char == '/' } }
+        for (item in localDirectories) {
+            ensureLocalDirectory(localRoot, localSegments(item.localRelativePath))
+            createdDirectories++
+        }
+
+        var queued = 0
+        for (item in plan.items) {
+            try {
+                when (item.kind) {
+                    ComparePlanKind.UPLOAD_FILE -> {
+                        val segments = localSegments(item.localRelativePath)
+                        val parent = resolveLocalDirectory(localRoot, segments.dropLast(1))
+                        val remoteFilePath = joinRemoteRelative(remoteRoot, item.remoteRelativePath)
+                        queue.enqueueUploadFile(
+                            parent,
+                            segments.last(),
+                            FtpPaths.getParentRemoteDirectory(remoteFilePath),
+                            item.size,
+                            site
+                        )
+                        queued++
+                    }
+                    ComparePlanKind.DOWNLOAD_FILE -> {
+                        val segments = localSegments(item.localRelativePath)
+                        val parent = resolveLocalDirectory(localRoot, segments.dropLast(1))
+                        val remoteFilePath = joinRemoteRelative(remoteRoot, item.remoteRelativePath)
+                        queue.enqueueDownloadFile(
+                            FtpPaths.getParentRemoteDirectory(remoteFilePath),
+                            remoteFilePath.substringAfterLast('/'),
+                            parent,
+                            item.size,
+                            site
+                        )
+                        queued++
+                    }
+                    else -> Unit
+                }
+            } catch (e: Exception) {
+                failures.add("${item.relativePath} - ${errorText(e)}")
+            }
+        }
+
+        val localDeleteTargets = plan.items
+            .filter { it.kind == ComparePlanKind.DELETE_LOCAL }
+            .map { DeletePathTarget(it.localRelativePath, it.isDirectory) }
+        val localDeletes = deleteLocalTargets(localRoot, localDeleteTargets)
+        failures.addAll(localDeletes.failures)
+
+        val remoteDeleteTargets = plan.items
+            .filter { it.kind == ComparePlanKind.DELETE_REMOTE }
+            .map { DeletePathTarget(it.remoteRelativePath, it.isDirectory) }
+        val remoteDeletes = deleteRemoteTargets(
+            client,
+            remoteRoot,
+            remoteDeleteTargets,
+            site.trustInvalidCertificate
+        )
+        failures.addAll(remoteDeletes.failures)
+        return CompareSyncResult(
+            queuedTransfers = queued,
+            createdDirectories = createdDirectories,
+            localDeletes = localDeletes,
+            remoteDeletes = remoteDeletes,
+            failures = failures
+        )
+    }
+
+    private fun localSegments(relativePath: String): List<String> =
+        relativePath.split('/').filter { it.isNotEmpty() }
+
+    private fun resolveLocalDirectory(root: LocalFs, segments: List<String>): LocalFs {
+        var current = root
+        for (segment in segments) {
+            if (!FtpPaths.isValidRemoteName(segment)) {
+                throw IOException("The local item name is not valid: $segment")
+            }
+            current = current.childDirectory(segment)
+        }
+        return current
+    }
+
+    private fun ensureLocalDirectory(root: LocalFs, segments: List<String>): LocalFs {
+        var current = root
+        for (segment in segments) {
+            if (!FtpPaths.isValidRemoteName(segment)) {
+                throw IOException("The local item name is not valid: $segment")
+            }
+            current = try {
+                current.childDirectory(segment)
+            } catch (e: IOException) {
+                current.createDirectory(segment)
+                current.childDirectory(segment)
+            }
+        }
+        return current
+    }
+
+    private fun joinRemoteRelative(root: String, relativePath: String): String {
+        var current = FtpPaths.normalizeRemoteDirectory(root)
+        for (segment in localSegments(relativePath)) {
+            if (!FtpPaths.isValidRemoteName(segment)) {
+                throw IOException("The remote item name is not valid: $segment")
+            }
+            current = FtpPaths.combineRemotePath(current, segment)
+        }
+        return FtpPaths.normalizeRemoteFile(current)
     }
 
     // -------------------------------------------------------------------------

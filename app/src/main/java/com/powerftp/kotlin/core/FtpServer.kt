@@ -4,12 +4,11 @@ import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.Closeable
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.io.RandomAccessFile
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -23,7 +22,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import java.util.UUID
 import javax.net.ssl.SSLSocket
 
 class FtpServerStartException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -267,6 +265,7 @@ class FtpServer(
         private var pendingUser = ""
         private var currentDirectory = "/"
         private var renameFromVirtual: String? = null
+        private var restOffset: Long = 0L
         private var failedLogins = 0
         private var tlsActive = false
         private var protPrivate = false
@@ -407,6 +406,7 @@ class FtpServer(
                             add(" MLSD")
                             add(" PASV")
                             add(" EPSV")
+                            add(" REST STREAM")
                         },
                         "211 End"
                     )
@@ -461,7 +461,7 @@ class FtpServer(
                     return true
                 }
                 "HELP" -> {
-                    send("214 Commands: AUTH PBSZ PROT USER PASS QUIT NOOP SYST FEAT OPTS PWD CWD CDUP TYPE MODE STRU PASV EPSV LIST NLST MLSD RETR STOR SIZE MDTM DELE MKD RMD RNFR RNTO ABOR.")
+                    send("214 Commands: AUTH PBSZ PROT USER PASS QUIT NOOP SYST FEAT OPTS PWD CWD CDUP TYPE MODE STRU PASV EPSV LIST NLST MLSD RETR STOR REST SIZE MDTM DELE MKD RMD RNFR RNTO ABOR.")
                     return true
                 }
                 "STAT" -> {
@@ -559,6 +559,16 @@ class FtpServer(
                 "MLSD" -> {
                     if (!requirePrivateData()) return true
                     handleMlsd(arg)
+                }
+                "REST" -> {
+                    val offset = arg.toLongOrNull()
+                    if (offset == null || offset < 0) {
+                        send("501 Invalid restart position.")
+                    } else {
+                        restOffset = offset
+                        send("350 Restart position accepted ($offset).")
+                    }
+                    true
                 }
                 "STOR" -> {
                     if (!requirePrivateData()) return true
@@ -664,17 +674,23 @@ class FtpServer(
                         send("550 Rename failed.")
                     } else if (sourceLocal.renameTo(targetLocal)) {
                         send("250 Rename successful.")
+                        if (uploadPartOriginalName(sourceLocal.name) != null &&
+                            uploadPartOriginalName(targetLocal.name) == null
+                        ) {
+                            raiseFileReceived(targetLocal)
+                        }
                     } else {
                         send("550 Rename failed.")
                     }
                     true
                 }
                 "ABOR" -> {
+                    restOffset = 0
                     closePassiveListener()
                     send("226 Abort successful.")
                     true
                 }
-                "REST", "APPE", "STOU" -> {
+                "APPE", "STOU" -> {
                     send("502 Command not supported by PowerFTP Serve.")
                     true
                 }
@@ -764,11 +780,23 @@ class FtpServer(
         }
 
         private fun handleStor(arg: String): Boolean {
+            val offset = restOffset
+            restOffset = 0L
             val virtualPath = normalizeVirtualPath(arg, currentDirectory)
             val local = resolveVirtual(virtualPath)
             if (local == null || local.isDirectory) {
                 send("550 Could not create file.")
                 return true
+            }
+            if (offset > 0) {
+                if (!local.isFile) {
+                    send("550 The file to resume does not exist.")
+                    return true
+                }
+                if (offset > local.length()) {
+                    send("554 The restart position is beyond the end of the file.")
+                    return true
+                }
             }
             val parent = local.parentFile
             if (parent == null || !parent.isDirectory) {
@@ -780,36 +808,29 @@ class FtpServer(
                 send("425 Use PASV or EPSV first.")
                 return true
             }
-            val temp = File(parent, ".powerftp-upload-${UUID.randomUUID()}.part")
-            val target: FileOutputStream
-            try {
-                target = FileOutputStream(temp, false)
-            } catch (_: Exception) {
-                try { listener.close() } catch (_: Exception) {}
-                send("550 Could not create file.")
-                return true
-            }
             send("150 Ok to send data.")
             val data = acceptData(listener)
             if (data == null) {
-                try { target.close() } catch (_: Exception) {}
-                temp.delete()
                 send("425 Could not open data connection.")
                 return true
             }
             val transferId = startTransfer(
                 ServeTransferDirection.UPLOAD,
-                local.name,
+                uploadPartOriginalName(local.name) ?: local.name,
                 clientAddress(),
                 -1L
             )
             try {
+                var target: RandomAccessFile? = null
                 var completed = false
                 try {
                     val socket = openDataStream(data)
                     val input = socket.getInputStream()
+                    target = RandomAccessFile(local, "rw")
+                    if (offset == 0L) target.setLength(0L) else target.setLength(offset)
+                    target.seek(offset)
                     val buffer = ByteArray(BUFFER_SIZE)
-                    var received = 0L
+                    var received = offset
                     var lastProgressAt = 0L
                     while (true) {
                         val read = input.read(buffer)
@@ -822,39 +843,22 @@ class FtpServer(
                             lastProgressAt = now
                         }
                     }
-                    target.flush()
                     try { socket.close() } catch (_: Exception) {}
                     updateTransfer(transferId, received)
                     completed = true
                 } catch (_: Exception) {
-                    send("426 Connection closed; transfer aborted.")
+                    try {
+                        if (!closed) send("426 Upload interrupted; partial data kept for resume.")
+                    } catch (_: Exception) {}
                 } finally {
-                    try { target.close() } catch (_: Exception) {}
+                    try { target?.close() } catch (_: Exception) {}
                     releaseDataClient(data)
                 }
-                if (!completed || closed) {
-                    temp.delete()
-                    return true
-                }
-                try {
-                    if (local.exists()) {
-                        val backup = File(parent, local.name + ".powerftp-old-${UUID.randomUUID()}")
-                        if (!local.renameTo(backup)) throw IOException("Could not move the existing file aside.")
-                        if (!temp.renameTo(local)) {
-                            backup.renameTo(local)
-                            throw IOException("Could not finalize uploaded file.")
-                        }
-                        backup.delete()
-                    } else if (!temp.renameTo(local)) {
-                        throw IOException("Could not finalize uploaded file.")
-                    }
-                } catch (_: Exception) {
-                    temp.delete()
-                    send("550 Could not finalize uploaded file.")
-                    return true
-                }
+                if (!completed || closed) return true
                 send("226 Transfer complete.")
-                raiseFileReceived(local)
+                // A resumable client uploads into a hidden part and announces the final
+                // destination when it renames that part into place.
+                if (uploadPartOriginalName(local.name) == null) raiseFileReceived(local)
                 return true
             } finally {
                 finishTransfer(transferId)
@@ -862,10 +866,16 @@ class FtpServer(
         }
 
         private fun handleRetr(arg: String): Boolean {
+            val offset = restOffset
+            restOffset = 0L
             val virtualPath = normalizeVirtualPath(arg, currentDirectory)
             val local = resolveVirtual(virtualPath)
             if (local == null || !local.isFile) {
                 send("550 Could not open file.")
+                return true
+            }
+            if (offset < 0 || offset > local.length()) {
+                send("554 The restart position is beyond the end of the file.")
                 return true
             }
             val listener = takePassiveListener()
@@ -874,7 +884,7 @@ class FtpServer(
                 return true
             }
             val source = try {
-                FileInputStream(local)
+                RandomAccessFile(local, "r").also { if (offset > 0) it.seek(offset) }
             } catch (_: Exception) {
                 try { listener.close() } catch (_: Exception) {}
                 send("550 Could not open file.")
@@ -898,7 +908,7 @@ class FtpServer(
                     val socket = openDataStream(data)
                     val output = socket.getOutputStream()
                     val buffer = ByteArray(BUFFER_SIZE)
-                    var sent = 0L
+                    var sent = offset
                     var lastProgressAt = 0L
                     while (true) {
                         val read = source.read(buffer)
