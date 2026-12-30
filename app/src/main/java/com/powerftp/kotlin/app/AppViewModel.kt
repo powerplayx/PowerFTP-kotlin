@@ -5,8 +5,10 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.powerftp.kotlin.BuildConfig
 import com.powerftp.kotlin.core.AppSettings
 import com.powerftp.kotlin.core.ColumnWidths
 import com.powerftp.kotlin.core.CompareCancelledException
@@ -46,6 +49,8 @@ import com.powerftp.kotlin.core.TransferQueue
 import com.powerftp.kotlin.core.TransferStatus
 import com.powerftp.kotlin.core.THEME_OPTIONS
 import com.powerftp.kotlin.core.UI_SCALE_OPTIONS
+import com.powerftp.kotlin.core.UpdateChecker
+import com.powerftp.kotlin.core.UpdateRelease
 import com.powerftp.kotlin.core.buildComparePlan
 import com.powerftp.kotlin.core.filterEntriesByName
 import com.powerftp.kotlin.core.checkedRange
@@ -219,6 +224,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var compareError by mutableStateOf("")
         private set
     var compareDeleteExtras by mutableStateOf(false)
+        private set
+
+    // App updates --------------------------------------------------------------
+    var updateChecking by mutableStateOf(false)
+        private set
+    var updateDownloading by mutableStateOf(false)
+        private set
+    var updateProgress by mutableStateOf(0f)
+        private set
+    var updateRelease by mutableStateOf<UpdateRelease?>(null)
+        private set
+    var updateReadyFile by mutableStateOf<File?>(null)
+        private set
+    var updateChecked by mutableStateOf(false)
+        private set
+    var updateError by mutableStateOf("")
         private set
 
     @Volatile private var browseClient: FtpClient? = null
@@ -2353,6 +2374,115 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun appRootPath(): String = provider.appRoot.path
+
+    // -------------------------------------------------------------------------
+    // App updates
+    // -------------------------------------------------------------------------
+
+    fun checkForUpdatesIfNeeded() {
+        if (!updateChecked && !updateChecking && !updateDownloading) checkForUpdates()
+    }
+
+    fun checkForUpdates() {
+        if (updateChecking || updateDownloading) return
+        updateChecking = true
+        updateChecked = false
+        updateError = ""
+        updateRelease = null
+        updateReadyFile = null
+        updateProgress = 0f
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { UpdateChecker.fetchLatestRelease() }
+            }
+            updateChecking = false
+            updateChecked = true
+            result.onSuccess { release ->
+                updateRelease = release.takeIf {
+                    UpdateChecker.isNewer(it.version, BuildConfig.VERSION_NAME)
+                }
+            }.onFailure { error ->
+                updateError = "Could not check for updates: ${errorText(error)}"
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val release = updateRelease ?: return
+        if (updateDownloading || updateChecking) return
+        updateDownloading = true
+        updateProgress = 0f
+        updateError = ""
+        updateReadyFile = null
+        viewModelScope.launch {
+            var lastProgressAt = 0L
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val directory = File(app.cacheDir, "updates").apply { mkdirs() }
+                    val safeVersion = release.version.replace(Regex("[^0-9A-Za-z._-]"), "_")
+                    val target = File(directory, "PowerFTP-kotlin-$safeVersion.apk")
+                    UpdateChecker.downloadReleaseApk(release, target) { downloaded, total ->
+                        val now = System.currentTimeMillis()
+                        if (now - lastProgressAt >= 120 || (total > 0L && downloaded >= total)) {
+                            lastProgressAt = now
+                            val fraction = if (total > 0L) {
+                                (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                -1f
+                            }
+                            viewModelScope.launch {
+                                if (updateDownloading) updateProgress = fraction
+                            }
+                        }
+                    }
+                    target
+                }
+            }
+            updateDownloading = false
+            result.onSuccess { file ->
+                updateProgress = 1f
+                updateReadyFile = file
+                setStatus("PowerFTP Kotlin ${release.version} is ready to install.")
+            }.onFailure { error ->
+                updateProgress = 0f
+                updateError = "Could not download the update: ${errorText(error)}"
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val release = updateRelease ?: return
+        val file = updateReadyFile
+        if (file == null || !file.isFile) {
+            updateError = "Download the update before installing it."
+            updateReadyFile = null
+            return
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !app.packageManager.canRequestPackageInstalls()
+            ) {
+                updateError = "Allow PowerFTP Kotlin to install apps, then tap Install update again."
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${app.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                app.startActivity(settingsIntent)
+                return
+            }
+            val uri = FileProvider.getUriForFile(app, app.packageName + ".files", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, UpdateChecker.APK_MIME_TYPE)
+                clipData = android.content.ClipData.newRawUri("update", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            app.startActivity(intent)
+            updateError = ""
+        } catch (error: Exception) {
+            updateError = "Could not open the installer: ${errorText(error)}"
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Dialogs and lifecycle

@@ -17,11 +17,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.powerftp.kotlin.BuildConfig
+import com.powerftp.kotlin.R
 import com.powerftp.kotlin.app.AppScreen
 import com.powerftp.kotlin.app.AppViewModel
 import com.powerftp.kotlin.core.THEME_OPTIONS
@@ -40,6 +42,7 @@ fun SettingsScreen(vm: AppViewModel) {
     val selectedThemeIndex = THEME_OPTIONS.indexOf(vm.theme).coerceAtLeast(0)
 
     BackHandler { vm.go(AppScreen.Main) }
+    LaunchedEffect(Unit) { vm.checkForUpdatesIfNeeded() }
 
     Box(
         modifier = Modifier
@@ -114,6 +117,90 @@ fun SettingsScreen(vm: AppViewModel) {
                             color = colors.textMuted,
                             fontSize = 12.sp,
                             lineHeight = 17.sp
+                        )
+                    }
+                }
+
+                PfCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Updates",
+                            color = colors.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Check GitHub for the latest PowerFTP Kotlin release. The downloaded APK is verified with the release SHA-256 checksum before Android's installer opens.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                        val release = vm.updateRelease
+                        val downloaded = vm.updateReadyFile != null
+                        val summary = when {
+                            vm.updateChecking -> "Checking GitHub for the latest release…"
+                            vm.updateDownloading -> if (vm.updateProgress >= 0f) {
+                                "Downloading ${(vm.updateProgress * 100).toInt()}%…"
+                            } else {
+                                "Downloading the update…"
+                            }
+                            release != null && downloaded -> "Version ${release.version} is ready to install."
+                            release != null -> "Version ${release.version} is available (current: ${BuildConfig.VERSION_NAME})."
+                            vm.updateChecked && vm.updateError.isBlank() -> "You are using the latest version (${BuildConfig.VERSION_NAME})."
+                            else -> ""
+                        }
+                        if (summary.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = summary,
+                                color = if (release != null) colors.accent else colors.textSecondary,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp
+                            )
+                        }
+                        if (vm.updateDownloading) {
+                            Spacer(Modifier.height(8.dp))
+                            PfProgressBar(
+                                progress = vm.updateProgress.takeIf { it >= 0f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (vm.updateError.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = vm.updateError,
+                                color = colors.danger,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        if (release != null) {
+                            PfButton(
+                                text = when {
+                                    downloaded -> "Install update ${release.version}"
+                                    vm.updateDownloading -> "Downloading…"
+                                    else -> "Download update ${release.version}"
+                                },
+                                onClick = {
+                                    if (downloaded) vm.installUpdate()
+                                    else if (!vm.updateDownloading) vm.downloadUpdate()
+                                },
+                                icon = if (downloaded) R.drawable.ic_upload else R.drawable.ic_download,
+                                style = PfButtonStyle.PRIMARY,
+                                enabled = !vm.updateDownloading,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        PfButton(
+                            text = if (vm.updateChecking) "Checking…" else "Check for updates",
+                            onClick = { vm.checkForUpdates() },
+                            icon = R.drawable.ic_refresh,
+                            style = if (release != null) PfButtonStyle.SECONDARY else PfButtonStyle.PRIMARY,
+                            enabled = !vm.updateChecking && !vm.updateDownloading,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

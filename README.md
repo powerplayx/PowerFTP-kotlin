@@ -15,24 +15,28 @@ top bar. **Export** is available from the Saved sites page.
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.31.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.31-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.32.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.32-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.31` (build 81, version code 82)
+- Package: `com.powerftp.kotlin` — version `1.32` (build 82, version code 83)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.31.apk
+adb install -r dist\PowerFTP-kotlin-1.32.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.31 adds resumable interrupted uploads/downloads and recursive folder compare/sync.
+Version 1.32 adds in-app updates from GitHub. **Settings → Updates** checks the latest
+published GitHub release, shows whether a newer version is available, downloads the release
+APK to app storage with a progress indicator, verifies it against the release SHA-256
+checksum, and opens Android's package installer. The first install from the app may ask for
+the Android "Install unknown apps" permission. Version 1.31 adds resumable interrupted uploads/downloads and recursive folder compare/sync.
 Downloads resume from a local `.pftmp` partial; uploads use a hidden fingerprinted remote
 `.part`, and the built-in Serve receiver supports `REST STREAM`. The new **Compare** action
 scans both current folders, lists local-only, remote-only, newer-either-side, and type
@@ -150,6 +154,9 @@ Device checks:
   (**Sites → New site**), export/import of the PowerFTP-sites format on the Saved sites page,
   Blue/Dark/Light themes, hidden-file toggle, interface scaling, and an About card with the
   app version, build, and version code.
+- **In-app GitHub updates** — **Settings → Updates** checks the latest published GitHub
+  release, downloads the release APK with progress, verifies its SHA-256 checksum, and opens
+  Android's package installer.
 - **Serve mode** — a built-in FTP/FTPS server with receiver QR codes, served by a foreground
   service. Works with PowerFTP mobile and PowerFTP Kotlin clients.
 - **Android TV** — leanback launcher entry, D-pad focus handling, and a TV-mode preview flag.
@@ -243,7 +250,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31, build 82 -> 1.32)
 versionCode = build + 1
 ```
 
@@ -251,10 +258,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (80 -> 81, producing 1.31)
+# Build the next version (81 -> 82, producing 1.32)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.31 at build 81)
+# Rebuild the current version (for example 1.32 at build 82)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
@@ -292,7 +299,7 @@ normalization.
 
 | Path | Purpose |
 | --- | --- |
-| `app/src/main/java/com/powerftp/kotlin/core/` | Pure Kotlin engine: FTP/FTPS client and server, listing parser, local filesystem, storage, transfer queue, resume and compare engines, permission modes |
+| `app/src/main/java/com/powerftp/kotlin/core/` | Pure Kotlin engine: FTP/FTPS client and server, listing parser, local filesystem, storage, transfer queue, resume, compare, update checker, permission modes |
 | `app/src/main/java/com/powerftp/kotlin/app/` | Android integration: ViewModel, SAF local folders, Keystore cipher, Serve foreground service, storage access |
 | `app/src/main/java/com/powerftp/kotlin/ui/` | Compose screens: main panes, sites, Serve, queue, folder chooser, settings |
 | `app/src/test/java/com/powerftp/kotlin/core/` | JVM unit and integration tests |
@@ -311,6 +318,8 @@ normalization.
 - Remote permission changes require server-side `SITE CHMOD`.
 - The built-in Serve server is passive-only and serves a file-backed folder.
 - All files access is required for raw shared-storage paths such as `/storage/emulated/0`.
+- In-app update checks need access to GitHub; on Android 8+ the first in-app install asks
+  for permission to install unknown apps for PowerFTP Kotlin.
 
 ## Credits and license
 
