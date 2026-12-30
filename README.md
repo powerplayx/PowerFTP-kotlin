@@ -60,6 +60,12 @@ to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
+- **In-app update checks (2026-12-30, Android TV):** a 1.31 updater test build found the
+  published 1.32 release, downloaded and SHA-256-verified the APK, and installed it through
+  Android's package installer. A 1.32 test build then showed the 1.33 **What's new** release
+  notes and updated to 1.33; the 1.33 release reported "You are using the latest version
+  (1.33)". The GitHub API rate-limit fallback to the public releases/latest redirect was also
+  exercised. 78 JVM tests passed.
 - **Button layout checks (2026-12-29, Honor Magic7 Pro — Android 17, HONOR X7 / JMS-L09 —
   Android 15, and Xiaomi Pad 5 — Android 13):** all devices showed Serve and Compare in the
   top bar, Upload in the local pane header, Download in the remote pane header, and no Export
