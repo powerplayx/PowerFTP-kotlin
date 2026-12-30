@@ -68,6 +68,8 @@ class UpdateCheckerTest {
         assertFalse(UpdateChecker.isNewer("1.31", "1.31"))
         assertFalse(UpdateChecker.isNewer("1.30", "1.31"))
         assertEquals(0, UpdateChecker.compareVersions("1.31", "1.31.0"))
+        assertEquals(0, UpdateChecker.compareVersions("v1.31", "1.31"))
+        assertEquals(0, UpdateChecker.compareVersions("1.31-beta", "1.31"))
         assertEquals("1.32", UpdateChecker.versionFromTag("v1.32"))
         assertEquals("2.5", UpdateChecker.versionFromTag("release-2.5"))
         assertNull(UpdateChecker.versionFromTag("nightly"))

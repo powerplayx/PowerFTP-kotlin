@@ -159,6 +159,22 @@ fun SettingsScreen(vm: AppViewModel) {
                                 lineHeight = 19.sp
                             )
                         }
+                        if (release != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "What's new",
+                                color = colors.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = release.notes.trim().ifBlank { "This release has no published notes." },
+                                color = colors.textSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp
+                            )
+                        }
                         if (vm.updateDownloading) {
                             Spacer(Modifier.height(8.dp))
                             PfProgressBar(

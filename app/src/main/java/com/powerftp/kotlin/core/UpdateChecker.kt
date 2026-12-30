@@ -51,7 +51,7 @@ object UpdateChecker {
     fun isNewer(latest: String, current: String): Boolean = compareVersions(latest, current) > 0
 
     private fun versionParts(version: String): List<Int> =
-        version.split('.').map { part ->
+        version.trim().removePrefix("v").removePrefix("V").split('.').map { part ->
             part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
         }.ifEmpty { listOf(0) }
 

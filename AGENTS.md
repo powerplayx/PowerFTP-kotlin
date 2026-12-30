@@ -110,6 +110,17 @@ pre-fill was fixed in 1.30.
 
 ## Completed handoffs
 
+- **2026-12-30 — Kotlin 1.33 (build 83) — Lazarus 1.32 (build 39):**
+  - **In-app GitHub update parity confirmation:** Kotlin already had the Settings → Updates
+    check/download/checksum/package-installer flow from 1.32. Added the available release's
+    GitHub notes to the Updates card and aligned version-part parsing with the leading-`v`
+    normalization used by Lazarus; numeric dotted-version comparison and suffix handling match
+    the Lazarus implementation. Verified the update card, release notes, checksum-verified
+    download, and package-installer replacement on Android TV (1.31 test build → 1.32 release,
+    then 1.32 test build → 1.33 release). JVM `UpdateCheckerTest` covers parsing, version
+    comparison, checksum verification, redirects, and the API rate-limit fallback. Details:
+    `UpdateChecker.kt`, `UpdateCheckerTest.kt`, `SettingsScreen.kt`.
+
 - **2026-12-24 — Kotlin 1.31 (build 81) — Lazarus 1.30 (build 37), 1.31 (build 38):**
   - **Resume interrupted uploads and downloads:** `FtpClient` now negotiates `REST`, resumes
     downloads through a local `.pftmp` partial, and uploads through a hidden fingerprinted

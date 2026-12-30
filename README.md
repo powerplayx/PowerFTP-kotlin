@@ -15,24 +15,25 @@ top bar. **Export** is available from the Saved sites page.
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.32.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.32-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.33.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.33-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.32` (build 82, version code 83)
+- Package: `com.powerftp.kotlin` — version `1.33` (build 83, version code 84)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.32.apk
+adb install -r dist\PowerFTP-kotlin-1.33.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.32 adds in-app updates from GitHub. **Settings → Updates** checks the latest
+Version 1.33 shows the available release's GitHub notes in **Settings → Updates** and
+normalizes leading `v` prefixes in version comparisons. Version 1.32 adds in-app updates from GitHub. **Settings → Updates** checks the latest
 published GitHub release, shows whether a newer version is available, downloads the release
 APK to app storage with a progress indicator, verifies it against the release SHA-256
 checksum, and opens Android's package installer. The first install from the app may ask for
@@ -155,8 +156,8 @@ Device checks:
   Blue/Dark/Light themes, hidden-file toggle, interface scaling, and an About card with the
   app version, build, and version code.
 - **In-app GitHub updates** — **Settings → Updates** checks the latest published GitHub
-  release, downloads the release APK with progress, verifies its SHA-256 checksum, and opens
-  Android's package installer.
+  release, shows its release notes when a newer version is available, downloads the release
+  APK with progress, verifies its SHA-256 checksum, and opens Android's package installer.
 - **Serve mode** — a built-in FTP/FTPS server with receiver QR codes, served by a foreground
   service. Works with PowerFTP mobile and PowerFTP Kotlin clients.
 - **Android TV** — leanback launcher entry, D-pad focus handling, and a TV-mode preview flag.
@@ -250,7 +251,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31, build 82 -> 1.32)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31, build 82 -> 1.32, build 83 -> 1.33)
 versionCode = build + 1
 ```
 
@@ -258,10 +259,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (81 -> 82, producing 1.32)
+# Build the next version (82 -> 83, producing 1.33)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.32 at build 82)
+# Rebuild the current version (for example 1.33 at build 83)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build
