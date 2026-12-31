@@ -15,24 +15,28 @@ top bar. **Export** is available from the Saved sites page.
 
 | File | Purpose |
 | --- | --- |
-| `dist/PowerFTP-kotlin-1.33.apk` | Release build (R8) for sideloading |
-| `dist/PowerFTP-kotlin-1.33-debug.apk` | Debug build for development |
+| `dist/PowerFTP-kotlin-1.35.apk` | Release build (R8) for sideloading |
+| `dist/PowerFTP-kotlin-1.35-debug.apk` | Debug build for development |
 | `dist/SHA256SUMS.txt` | SHA-256 checksums for both APKs |
 
 - Public repository: <https://github.com/powerplayx/PowerFTP-kotlin>
-- Package: `com.powerftp.kotlin` — version `1.33` (build 83, version code 84)
+- Package: `com.powerftp.kotlin` — version `1.35` (build 85, version code 86)
 - Minimum Android version: Android 6.0 (API 23); compile/target SDK 37
 
 Install over ADB:
 
 ```powershell
-adb install -r dist\PowerFTP-kotlin-1.33.apk
+adb install -r dist\PowerFTP-kotlin-1.35.apk
 ```
 
 The release APK is minified with R8 and signed with the project's debug keystore so it can
 be sideloaded directly. Replace the signing configuration before publishing to Google Play.
 
-Version 1.33 shows the available release's GitHub notes in **Settings → Updates** and
+Version 1.35 keeps the device screen awake while transfers are queued or running, in addition
+to the existing partial CPU wake lock that lets transfers continue in the background.
+Version 1.34 retries a dropped passive data handshake (PASV first, then bounded EPSV/PASV
+fallback) instead of aborting a folder transfer, and includes the socket error and endpoint in
+the transfer error text. Version 1.33 shows the available release's GitHub notes in **Settings → Updates** and
 normalizes leading `v` prefixes in version comparisons. Version 1.32 adds in-app updates from GitHub. **Settings → Updates** checks the latest
 published GitHub release, shows whether a newer version is available, downloads the release
 APK to app storage with a progress indicator, verifies it against the release SHA-256
@@ -60,6 +64,36 @@ to/Move to**, and the app version/build in **Settings**.
 
 Device checks:
 
+- **Keep awake during transfers (2026-12-31, HONOR X7 — Android 15 / API 35):** Kotlin 1.35
+  (build 85) held `FLAG_KEEP_SCREEN_ON` and the `PowerFTP:transfer` partial wake lock during an
+  active 16,088-file `pos` transfer even with the screen timeout temporarily set to 15 s — the
+  device was still awake with `mHoldScreenWindow` = PowerFTP after 28 s. After canceling, the
+  flags released and the device slept on the 15 s timeout; the timeout was restored to 5 min.
+  83 JVM tests passed. Pad 5 was not re-tested for 1.35.
+- **POS download comparison (2026-12-31, HONOR X7 — Android 15 / API 35):** on the real
+  easy2ticket.com server, PowerFTP Kotlin 1.35 (build 85) downloaded the full 16,088-file
+  `pos` folder (1,521,575,936 bytes) in **20m 18.0s (1.191 MiB/s)** versus **File Manager+
+  3.8.5** in **38m 10.6s (0.633 MiB/s)** — 17m 52.6s less time (46.8%), 1.88× throughput.
+  All three local trees (original PowerFTP, benchmark PowerFTP, File Manager+) matched on all
+  16,088 paths/sizes and 17 SHA-256 samples. Details:
+  [real-server-pos-2026-12-31.md](benchmarks/powerftp-kotlin-vs-file-manager-plus/real-server-pos-2026-12-31.md)
+  · [PDF](benchmarks/powerftp-kotlin-vs-file-manager-plus/report/pos-real-server-2026-12-31.pdf).
+- **Passive handshake retry (2026-12-31, Xiaomi Pad 5 — Android 13 / API 33; Honor X7 —
+  Android 15 / API 35):** Kotlin 1.34 (build 84) downloaded the real easy2ticket.com
+  `calendar-app` folder (13 files, 475,460 bytes) with every file matching the server
+  SHA-256. The full `/pos` folder (16,086 files, 1,489,378,045 bytes) also completed on the
+  Pad 5, with every relative path and size matching the desktop copy and 21 sampled SHA-256
+  hashes matching. A forced first-PASV timeout (15.03 s) plus refused EPSV recovered
+  through the next PASV and completed a 6-file mock folder byte-for-byte; a forced
+  all-refused run showed `Could not open a passive data connection: ... ECONNREFUSED
+  (Connection refused) (127.0.0.1:2123)` after five bounded attempts. On HONOR X7
+  (`JMS-L09`, Android 15 / API 35, build JMS-L09.AS.G.00.15.62-20261124WEUG, tested over
+  USB ADB), the real `calendar-app` folder completed 13/13 with all hashes matching, the
+  forced unanswered PASV/EPSV run recovered to complete the 6-file mock folder 6/6, and
+  the all-refused run showed the socket-detail error after five bounded attempts. 82 JVM
+  tests passed. A repeat download of the full `pos` folder on the X7 (16,088 files,
+  1,521,575,936 bytes) also completed with no error; all relative paths and sizes matched
+  the current server and 19 sampled hashes matched.
 - **In-app update checks (2026-12-30, Android TV):** a 1.31 updater test build found the
   published 1.32 release, downloaded and SHA-256-verified the APK, and installed it through
   Android's package installer. A 1.32 test build then showed the 1.33 **What's new** release
@@ -257,7 +291,7 @@ Requirements:
 The version is derived from the build number:
 
 ```text
-versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31, build 82 -> 1.32, build 83 -> 1.33)
+versionName = 0.5 + build / 100     (build 0 -> 0.50, build 1 -> 0.51, build 62 -> 1.12, build 63 -> 1.13, build 64 -> 1.14, build 77 -> 1.27, build 78 -> 1.28, build 79 -> 1.29, build 80 -> 1.30, build 81 -> 1.31, build 82 -> 1.32, build 83 -> 1.33, build 84 -> 1.34, build 85 -> 1.35)
 versionCode = build + 1
 ```
 
@@ -265,10 +299,10 @@ versionCode = build + 1
 builds and tests, and only advances the file after a successful build:
 
 ```powershell
-# Build the next version (82 -> 83, producing 1.33)
+# Build the next version (84 -> 85, producing 1.35)
 .\build-apk.cmd
 
-# Rebuild the current version (for example 1.33 at build 83)
+# Rebuild the current version (for example 1.35 at build 85)
 .\build-apk.cmd -Current
 
 # Skip the JVM test suite for a faster local build

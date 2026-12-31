@@ -144,4 +144,15 @@ class TransferActivityTest {
             activeTransferRowNames(listOf(FileEntry("target.bin", false)), localFolder.displayPath, local = true, jobs = runningUpload)
         )
     }
+
+    @Test fun queuedAndRunningJobsAreTheOnlyActiveOnes() {
+        for (status in TransferStatus.values()) {
+            val active = status == TransferStatus.QUEUED || status == TransferStatus.RUNNING
+            assertEquals(
+                "unexpected active state for $status",
+                active,
+                job(TransferKind.UPLOAD_FILE, "/upload/target.bin", status = status).isActive
+            )
+        }
+    }
 }

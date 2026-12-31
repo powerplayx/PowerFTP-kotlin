@@ -2492,9 +2492,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             var active = false
             queue.jobs.collect { jobs ->
-                val nowActive = jobs.any {
-                    it.status == TransferStatus.QUEUED || it.status == TransferStatus.RUNNING
-                }
+                val nowActive = jobs.any { it.isActive }
                 if (nowActive != active) {
                     active = nowActive
                     setTransferWakeLock(active)

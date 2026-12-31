@@ -797,19 +797,22 @@ class FtpClient(private val site: SiteProfile) : Closeable {
 
     private fun preparePassiveEndpoint(): DataEndpoint {
         var lastError: FtpException? = null
-        val epsv = command("EPSV")
-        if (epsv.code == 229) {
-            val port = Regex("""\(\|\|\|(\d+)\|\)""").find(epsv.message)?.groupValues?.get(1)?.toIntOrNull()
-            if (port != null && port in 1..65535) {
-                try {
-                    return connectPassive(controlSocket!!.inetAddress.hostAddress ?: "", port)
-                } catch (e: Exception) {
-                    lastError = FtpException(describeException(e, site.trustInvalidCertificate), 0, e)
-                }
+        var lastResponse: Response? = null
+
+        fun connect(host: String, port: Int): DataEndpoint? {
+            return try {
+                connectPassive(host, port)
+            } catch (e: Exception) {
+                if (cancelled) throw FtpException("The operation was canceled.", 0, e)
+                lastError = passiveConnectError(e, host, port)
+                null
             }
         }
-        val pasv = command("PASV")
-        if (pasv.code == 227) {
+
+        fun tryPassive(): DataEndpoint? {
+            val pasv = command("PASV")
+            lastResponse = pasv
+            if (pasv.code != 227) return null
             val match = Regex("""\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)""").find(pasv.message)
             if (match != null) {
                 val parts = match.groupValues.drop(1).mapNotNull { it.toIntOrNull() }
@@ -817,7 +820,7 @@ class FtpClient(private val site: SiteProfile) : Closeable {
                     val port = parts[4] * 256 + parts[5]
                     if (port in 1..65535) {
                         var host = "${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}"
-                        val controlHost = controlSocket!!.inetAddress.hostAddress ?: ""
+                        val controlHost = controlSocket?.inetAddress?.hostAddress ?: ""
                         if (host == "0.0.0.0") host = controlHost
                         if ((host.startsWith("127.") || host == "localhost") && !controlHost.startsWith("127.") &&
                             controlHost != "localhost"
@@ -826,18 +829,54 @@ class FtpClient(private val site: SiteProfile) : Closeable {
                             // connection's peer is the only reachable address then.
                             host = controlHost
                         }
-                        try {
-                            return connectPassive(host, port)
-                        } catch (e: Exception) {
-                            lastError = FtpException(describeException(e, site.trustInvalidCertificate), 0, e)
-                        }
+                        return connect(host, port)
                     }
+                }
+            }
+            return null
+        }
+
+        fun tryExtendedPassive(): DataEndpoint? {
+            val epsv = command("EPSV")
+            lastResponse = epsv
+            if (epsv.code != 229) return null
+            val port = Regex("""\(\|\|\|(\d+)\|\)""").find(epsv.message)?.groupValues?.get(1)?.toIntOrNull()
+            if (port == null || port !in 1..65535) return null
+            // EPSV carries no address of its own: use the peer that already carries
+            // the authenticated control connection.
+            val host = controlSocket?.inetAddress?.hostAddress ?: return null
+            return connect(host, port)
+        }
+
+        // Keep the long-standing PASV path first. Some servers and firewalls drop
+        // only occasional passive handshakes, so retry with a fresh EPSV listener
+        // instead of failing an entire folder transfer on one dropped connection.
+        tryPassive()?.let { return it }
+        for (attempt in 1..PASSIVE_RETRY_ROUNDS) {
+            if (cancelled) throw FtpException("The operation was canceled.")
+            tryExtendedPassive()?.let { return it }
+            if (cancelled) throw FtpException("The operation was canceled.")
+            tryPassive()?.let { return it }
+            if (attempt < PASSIVE_RETRY_ROUNDS) {
+                if (cancelled) throw FtpException("The operation was canceled.")
+                try {
+                    Thread.sleep(250L * attempt)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw FtpException("The operation was canceled.", 0, e)
                 }
             }
         }
         if (lastError != null) throw lastError
-        throw FtpException("Could not enter passive mode: ${describeResponse(if (pasv.code == 227) epsv else pasv)}",
-            if (pasv.code == 227) epsv.code else pasv.code)
+        val response = lastResponse
+            ?: throw FtpException("Could not enter passive mode: the server returned no reply.")
+        throw FtpException("Could not enter passive mode: ${describeResponse(response)}", response.code)
+    }
+
+    private fun passiveConnectError(error: Exception, host: String, port: Int): FtpException {
+        val detail = error.message?.trim()?.takeIf { it.isNotEmpty() }
+            ?: describeException(error, site.trustInvalidCertificate)
+        return FtpException("Could not open a passive data connection: $detail ($host:$port)", 0, error)
     }
 
     private fun connectPassive(host: String, port: Int): DataEndpoint {
@@ -1169,6 +1208,7 @@ class FtpClient(private val site: SiteProfile) : Closeable {
         const val READ_TIMEOUT_MS = 30_000
         const val DATA_CONNECT_TIMEOUT_MS = 15_000
         const val DATA_READ_TIMEOUT_MS = 60_000
+        private const val PASSIVE_RETRY_ROUNDS = 2
         /** Request large kernel buffers for FTP data sockets to keep high-latency TCP pipes full. */
         private const val DATA_SOCKET_BUFFER_SIZE = 1 * 1024 * 1024
         /** Copy buffer for transfers: larger chunks keep TLS and storage syscalls efficient. */

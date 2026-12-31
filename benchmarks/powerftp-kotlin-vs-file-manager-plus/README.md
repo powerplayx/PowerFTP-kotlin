@@ -2,6 +2,11 @@
 
 This folder archives the six-step benchmark run on a Xiaomi Pad 5 on 2026-12-19:
 
+A separate 2026-12-31 real-server comparison of a single `pos` folder download on an HONOR X7
+is in [real-server-pos-2026-12-31.md](real-server-pos-2026-12-31.md) (PowerFTP Kotlin 1.35 vs
+File Manager+ 3.8.5). PDF report:
+[pos-real-server-2026-12-31.pdf](report/pos-real-server-2026-12-31.pdf).
+
 - **PowerFTP kolin** (PowerFTP Kotlin 0.50, build 0, `com.powerftp.kotlin`)
 - **File manager +** (File Manager+ 3.8.5, `com.alphainventor.filemanager`)
 

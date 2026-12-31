@@ -110,6 +110,79 @@ pre-fill was fixed in 1.30.
 
 ## Completed handoffs
 
+- **2026-12-31 — Kotlin 1.35 (build 85):**
+  - **Keep the screen awake while transfers are active:** `MainActivity` now sets
+    `FLAG_KEEP_SCREEN_ON` while any queue job is `QUEUED` or `RUNNING` and clears it when the
+    queue is idle. This complements the existing `PowerManager.PARTIAL_WAKE_LOCK`
+    (`PowerFTP:transfer`) that keeps transfers running if the app is backgrounded. Shared
+    `TransferJob.isActive` predicate; added JVM test
+    `TransferActivityTest.queuedAndRunningJobsAreTheOnlyActiveOnes`. All **83 JVM tests** passed.
+  - **Device check — Kotlin 1.35 (build 85, version code 86), HONOR X7 (`JMS-L09`), Android
+    15 / API 35:** with the screen timeout temporarily set to 15 s and stay-awake-while-charging
+    off, a full `pos` folder re-download (16,088 files) stayed in `Counting files…` for 28 s
+    with `mWakefulness=Awake`, `mHoldScreenWindow` = PowerFTP, window `fl=KEEP_SCREEN_ON`, and
+    `PowerFTP:transfer (partial)` held. After cancelling, the flag and wake lock released and
+    the device slept on the 15 s timeout; the screen timeout was restored to 5 min. The 1.35
+    release APK SHA-256 matched on-device (`540b81c9…a8d7`). Pad 5 was not re-tested for 1.35.
+  - **POS download comparison (2026-12-31, HONOR X7):** PowerFTP 1.35 downloaded the full
+    16,088-file / 1,521,575,936-byte `pos` folder in 20m18.0s versus File Manager+ 3.8.5 in
+    38m10.6s (17m52.6s less time, 1.88× throughput). The original, benchmark PowerFTP, and
+    File Manager+ trees matched on all 16,088 paths/sizes and 17 SHA-256 samples. Report:
+    `benchmarks/powerftp-kotlin-vs-file-manager-plus/real-server-pos-2026-12-31.md`; PDF:
+    `benchmarks/powerftp-kotlin-vs-file-manager-plus/report/pos-real-server-2026-12-31.pdf`.
+  - Added a pending Kotlin→Lazarus handoff for the Android keep-awake behavior in
+    `C:\Works\PowerFTP\PowerFTP-lazarus\AGENTS.md`.
+
+- **2026-12-31 — Kotlin 1.34 (build 84) — Lazarus 1.33 (build 40):**
+  - **Retry dropped passive data handshakes instead of failing the whole folder transfer:**
+    `FtpClient.preparePassiveEndpoint` keeps PASV as the first path and, after a failed
+    data-socket connect or rejected passive command, runs a bounded retry sequence (two rounds:
+    a fresh EPSV using the authenticated control connection's peer address, then PASV). The
+    data-connect timeout remains 15 s. Passive connect failures now read
+    `Could not open a passive data connection: <socket error> (<host>:<port>)`, so the Queue
+    shows the actual socket detail and endpoint instead of only a generic message or the 227
+    reply. Partial-file resume and progress are unchanged because the retry happens before
+    REST/RETR. Added `PassiveFallbackIntegrationTest` with four JVM tests: folder download after
+    dropped handshakes, bounded attempts and error text, rejected PASV falling back to EPSV,
+    and partial resume with REST. All **82 JVM tests** passed.
+  - **Device check — Kotlin 1.34 (build 84, version code 85), Xiaomi Pad 5 (Android 13 /
+    API 33):** the release APK was installed over 1.31 with data preserved. Using the
+    `easy2ticket.com` profile, the real folder
+    `/domains/cnn-distribution.com/public_html/pos/calendar-app` (13 files, 475,460 bytes)
+    downloaded as **Completed 13/13**; all 13 files matched the server SHA-256. The full
+    `/pos` folder (16,086 files, 1,489,378,045 bytes) also completed on the Pad 5 as
+    **Completed 16,086/16,086 files**. All 16,086 relative paths and sizes matched the
+    desktop copy (itself verified against the server), and 21 sampled SHA-256 hashes matched.
+    A `Some transfers failed` status seen afterward came from the earlier forced-failure mock
+    job still in the Queue, not from `pos`; clearing finished jobs removed the stale failure.
+    A deterministic
+    mock FTP server reached through `adb reverse` forced an **unanswered first PASV** (advertised
+    `10.255.255.1:2122`, timed out after 15.03 s), a refused EPSV, then a successful PASV; the
+    6-file folder download finished **Completed 6/6** and matched the expected bytes. A forced
+    all-refused run produced this on-device Queue error:
+    `Could not open a passive data connection: failed to connect to /127.0.0.1 (port 2123) from
+    /127.0.0.1 (port 35812) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
+    (127.0.0.1:2123)` after exactly five bounded passive attempts (PASV/EPSV/PASV/EPSV/PASV).
+    No Android UI layout change was made.
+  - **Honor X7 check — Kotlin 1.34 (build 84, version code 85), HONOR X7 (`JMS-L09`),
+    Android 15 / API 35, build `JMS-L09.AS.G.00.15.62-20261124WEUG`:** tested over USB ADB
+    (the wireless debugging endpoint was unreachable from the PC). With the `easy2ticket.com`
+    profile, `/domains/cnn-distribution.com/public_html/pos/calendar-app` (13 files,
+    475,460 bytes) downloaded as **Completed 13/13**; all 13 files matched the server SHA-256.
+    A forced unanswered first PASV (advertised `10.255.255.1:2122`, timed out after 15.02 s),
+    refused EPSV, then successful PASV recovered and the 6-file mock folder finished
+    **Completed 6/6** with all 6 hashes matching. Forced all-refused produced this on-device
+    Queue error:
+    `Could not open a passive data connection: failed to connect to /127.0.0.1 (port 2123) from
+    /127.0.0.1 (port 42490) after 15000ms: isConnected failed: ECONNREFUSED (Connection refused)
+    (127.0.0.1:2123)` after exactly five bounded passive attempts (PASV/EPSV/PASV/EPSV/PASV).
+    A repeat download of the full `/pos` folder (16,088 files, 1,521,575,936 bytes; the server
+    had gained `export/CNN Warehouse/export_20261231_202744.zip` and
+    `export/CNN Warehouse/stock_20261231_202743.txt` since the earlier copy) finished
+    **Completed 16,088/16,088 files** with no error; all 16,088 relative paths and sizes matched
+    the current server and 19 sampled SHA-256 hashes matched (including the two 268 MB files).
+    The on-device APK SHA-256 matched the release (`95e19a46…52695`).
+
 - **2026-12-30 — Kotlin 1.33 (build 83) — Lazarus 1.32 (build 39):**
   - **In-app GitHub update parity confirmation:** Kotlin already had the Settings → Updates
     check/download/checksum/package-installer flow from 1.32. Added the available release's

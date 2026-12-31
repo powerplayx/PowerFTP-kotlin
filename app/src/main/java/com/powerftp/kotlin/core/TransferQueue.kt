@@ -50,6 +50,7 @@ data class TransferJob(
 ) {
     val isUpload: Boolean get() = kind == TransferKind.UPLOAD_FILE || kind == TransferKind.UPLOAD_DIRECTORY
     val isDirectory: Boolean get() = kind == TransferKind.UPLOAD_DIRECTORY || kind == TransferKind.DOWNLOAD_DIRECTORY
+    val isActive: Boolean get() = status == TransferStatus.QUEUED || status == TransferStatus.RUNNING
     val progress: Float?
         get() = if (totalBytes > 0) (bytesDone.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f) else null
     /** Whole-percent progress for display, or null when the total size is unknown. */
@@ -91,9 +92,7 @@ fun transferBatchProgress(jobs: List<TransferJob>): TransferBatchProgress? {
     if (jobs.isEmpty()) return null
     val batchId = jobs.maxOf { it.batchId }
     val batch = jobs.filter { it.batchId == batchId }
-    val unknownActive = batch.any {
-        (it.status == TransferStatus.QUEUED || it.status == TransferStatus.RUNNING) && !it.fileCountKnown
-    }
+    val unknownActive = batch.any { it.isActive && !it.fileCountKnown }
     return TransferBatchProgress(
         batchId = batchId,
         totalFiles = batch.sumOf { it.totalFiles },
