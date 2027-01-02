@@ -108,6 +108,32 @@ pre-fill was fixed in 1.30.
      [PowerFTP.ServeForm.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.ServeForm.pas)
      (`UpdateStatus`); covered by `tests/test_core.pas` (`TestDateTimeText`).
 
+## Pending handoff from PowerFTP-lazarus — 2027-01-02 (Lazarus 1.33, build 40)
+
+1. **Passive data connections now verify the completed connect**
+   - Lazarus now reads the pending socket error with `SO_ERROR` after Synapse opens a passive
+     data connection with a timeout. Synapse's non-blocking connect reports a refused PASV
+     connection as successful because the socket becomes writable, which skipped the existing
+     EPSV retry and made directory listings and downloads fail later with the server's
+     `425 Use PASV or EPSV first.` reply. The fallback now runs as intended.
+   - Android-relevant behavior: Kotlin 1.34 already retries failed passive handshakes in
+     `FtpClient.preparePassiveEndpoint`. Decide whether Android's connect-error detection needs
+     the same check that a non-blocking connect actually completed, so a refused PASV endpoint
+     reliably triggers the EPSV/PASV retries. Verify against a server that advertises an
+     unreachable PASV address.
+   - Lazarus implementation:
+     [PowerFTP.FTPClient.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/src/PowerFTP.FTPClient.pas)
+     (`VerifyPassiveConnection`, `ConnectPassiveData`, `DataSocket`);
+     [test_passive_fallback.pas](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/tests/test_passive_fallback.pas).
+
+2. **Linux AppImage packaging (desktop-only)**
+   - Added
+     [build-appimage.sh](https://github.com/powerplayx/PowerFTP-lazarus/blob/main/build-appimage.sh)
+     and AppRun/desktop files under
+     [packaging/linux](https://github.com/powerplayx/PowerFTP-lazarus/tree/main/packaging/linux).
+     The resulting `PowerFTP-1.33-x86_64.AppImage` is attached to the v1.33 release.
+   - Android equivalent: not applicable (desktop packaging).
+
 ## Completed handoffs
 
 - **2026-12-31 — Kotlin 1.35 (build 85):**
